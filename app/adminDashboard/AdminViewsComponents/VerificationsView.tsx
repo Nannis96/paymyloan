@@ -27,7 +27,8 @@ export function VerificationsView() {
 
   useEffect(() => {
     let vigente = true;
-    api<unknown>(`${API_ROUTES.admin.verifications}?status=${statusFilter}`)
+    // ponytail: sin paginación; 100 es el máximo del back. Paginar si la cola lo supera.
+    api<unknown>(`${API_ROUTES.admin.verifications}?status=${statusFilter}&pageSize=100`)
       .then((data) => {
         if (!vigente) return;
         setVerifications(toList<VerificationRequest>(data));

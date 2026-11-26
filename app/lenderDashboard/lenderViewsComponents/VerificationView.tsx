@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSite } from "@/app/components/layout/SiteShell";
+import type { LenderCompany } from "@/app/types/api";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -21,54 +22,69 @@ export default function VerificationView() {
   const [signatoryTitle, setSignatoryTitle] = useState("");
 
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [companies, setCompanies] = useState<LenderCompany[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
   
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 1. Cargar estado actual
+  // 1. Cargar las entidades del lender
   useEffect(() => {
-    async function fetchStatus() {
+    async function fetchCompanies() {
       try {
         const token = localStorage.getItem("accessToken") || "";
-        const headers = { Authorization: `Bearer ${token}` };
-        
-        // Obtener el perfil del prestamista
-        const meRes = await fetch(`${BASE_URL}/api/lenders/me`, { headers });
+        const meRes = await fetch(`${BASE_URL}/api/lenders/me`, { headers: { Authorization: `Bearer ${token}` } });
         const meJson = await meRes.json();
-        
-        if (meJson.success && meJson.data?.lenderCompanies?.length > 0) {
-          const comp = meJson.data.lenderCompanies[0];
-          setCompanyId(comp.id);
-          
-          // Pre-llenar datos de la empresa si ya existen
-          setEntityName(comp.companyName || "");
-          setEin(comp.ein || "");
-          setAddress(comp.addressLine1 || "");
-          
-          // Obtener el estado de verificación
-          const verifRes = await fetch(`${BASE_URL}/api/lenders/me/companies/${comp.id}/verification`, { headers });
-          const verifJson = await verifRes.json();
-          if (verifJson.success && verifJson.data) {
-            setVerificationStatus(verifJson.data.status);
-        setRejectionReason(verifJson.data.rejectionReason ?? null); // PENDING, APPROVED, REJECTED
-            setRejectionReason(verifJson.data.rejectionReason ?? null);
-            setEntityType(verifJson.data.entityType || "LLC");
-            setStateOfFormation(verifJson.data.stateOfFormation || "");
-            setSignatoryName(verifJson.data.signatoryName || "");
-            setSignatoryTitle(verifJson.data.signatoryTitle || "");
-          }
-        }
+        const list: LenderCompany[] = (meJson.success && meJson.data?.lenderCompanies) || [];
+        setCompanies(list);
+        if (list.length > 0) setCompanyId(list[0].id);
+        else setIsLoading(false);
       } catch (err) {
-        console.error("Error fetching verification status", err);
-      } finally {
+        console.error("Error fetching lender companies", err);
         setIsLoading(false);
       }
     }
-    fetchStatus();
+    fetchCompanies();
   }, []);
+
+  // Cargar el estado de verificación de la entidad seleccionada
+  useEffect(() => {
+    const comp = companies.find((c) => c.id === companyId);
+    if (!comp) return;
+    let current = true;
+    async function fetchStatus() {
+      try {
+        const token = localStorage.getItem("accessToken") || "";
+        const res = await fetch(`${BASE_URL}/api/lenders/me/companies/${companyId}/verification`, { headers: { Authorization: `Bearer ${token}` } });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error?.message || "Error");
+        if (!current) return;
+        const v = json.data;
+        setError(null);
+        // Pre-llenar con la última solicitud o, si no hay, con la empresa
+        setEntityName(v?.entityName || comp!.companyName || "");
+        setEin(v?.ein || comp!.ein || "");
+        setAddress(comp!.addressLine1 || "");
+        setVerificationStatus(v?.status ?? null); // PENDING, APPROVED, REJECTED
+        setRejectionReason(v?.rejectionReason ?? null);
+        setEntityType(v?.entityType || "LLC");
+        setStateOfFormation(v?.stateOfFormation || "");
+        setSignatoryName(v?.signatoryName || "");
+        setSignatoryTitle(v?.signatoryTitle || "");
+        setLoadedId(companyId);
+      } catch (err) {
+        console.error("Error fetching verification status", err);
+        if (current) setError(err instanceof Error ? err.message : "Error");
+      } finally {
+        if (current) setIsLoading(false);
+      }
+    }
+    fetchStatus();
+    return () => { current = false; };
+  }, [companyId, companies]);
 
   // 2. Enviar verificación
   const handleSubmit = async () => {
@@ -100,7 +116,9 @@ export default function VerificationView() {
         const createJson = await createRes.json();
         if (!createJson.success) throw new Error(createJson.error?.message || "Error al crear la entidad");
         currentCompanyId = createJson.data.id;
+        // Si el envío de abajo falla, el reintento reutiliza esta empresa
         setCompanyId(currentCompanyId);
+        setLoadedId(currentCompanyId);
       }
 
       // Enviar la solicitud formal de verificación al Admin
@@ -135,7 +153,9 @@ export default function VerificationView() {
     return <div className="p-10 text-center text-[#8898aa]">Cargando estado de verificación...</div>;
   }
 
-  const isReadOnly = verificationStatus === "PENDING" || verificationStatus === "APPROVED";
+  // Mientras no cargue el estado de la entidad elegida, el formulario no es editable
+  const isSwitching = companyId !== loadedId;
+  const isReadOnly = isSwitching || verificationStatus === "PENDING" || verificationStatus === "APPROVED";
 
   return (
     <div className="animate-in fade-in duration-300 max-w-[700px]">
@@ -151,6 +171,19 @@ export default function VerificationView() {
       {error && (
         <div className="mb-[20px] rounded-[8px] border border-red-900/50 bg-red-900/10 px-[16px] py-[12px] text-[13px] text-red-500">
           {error}
+        </div>
+      )}
+
+      {companies.length > 1 && (
+        <div className="mb-[20px] flex flex-col gap-[5px]">
+          <label htmlFor="verification-company" className="text-[11px] font-[700] uppercase tracking-[0.4px] text-[#8898aa]">
+            {isEs ? "Entidad" : "Entity"}
+          </label>
+          <select id="verification-company" value={companyId ?? ""} onChange={(e) => { setError(null); setCompanyId(e.target.value); }} disabled={isSubmitting} className="w-full cursor-pointer rounded-[6px] border border-[#e6ebf1] bg-white px-[12px] py-[9px] font-sans text-[13px] text-[#0a2540] outline-none focus:border-[#635bff]">
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>{c.companyName} ({c.ein})</option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -238,7 +271,7 @@ export default function VerificationView() {
           )}
         </div>
         
-        {verificationStatus === "REJECTED" && rejectionReason && (
+        {!isSwitching && verificationStatus === "REJECTED" && rejectionReason && (
           <div className="mb-[16px] rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-[14px] py-[10px] text-[13px] text-[#991b1b]">
             <span className="font-[700]">{isEs ? "Motivo del rechazo: " : "Reason for rejection: "}</span>
             {rejectionReason}
@@ -266,6 +299,7 @@ export default function VerificationView() {
               <option value="LP">LP</option>
               <option value="TRUST">Trust</option>
               <option value="INDIVIDUAL">Individual</option>
+              <option value="OTHER">{isEs ? "Otro" : "Other"}</option>
             </select>
           </div>
           <div className="flex flex-col gap-[5px]">

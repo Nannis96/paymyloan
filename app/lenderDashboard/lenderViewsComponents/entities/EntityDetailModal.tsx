@@ -10,6 +10,36 @@ const FIELDS = ["companyName", "ein", "contactPhone", "addressLine1", "addressLi
 type Field = (typeof FIELDS)[number];
 const OPTIONAL: Field[] = ["contactPhone", "addressLine2"];
 
+export type EntityWithVerification = LenderCompany & { verificationStatus?: string; rejectionReason?: string | null };
+
+const BADGES: Record<string, [es: string, en: string, color: string]> = {
+  APPROVED: ["Activa", "Active", "bg-[#e8f5e9] text-[#2e7d32]"],
+  PENDING: ["Pendiente", "Pending", "bg-[#fff8e1] text-[#b45309]"],
+  REJECTED: ["Rechazada", "Rejected", "bg-[#fef2f2] text-[#dc2626]"],
+  SUSPENDED: ["Suspendida", "Suspended", "bg-[#fef2f2] text-[#dc2626]"],
+  NONE: ["Sin verificar", "Unverified", "bg-[#f6f9fc] text-[#8898aa]"],
+};
+
+// `company.status` (ACTIVE/SUSPENDED) no refleja la verificacion: solo una APPROVED se muestra como activa.
+// Si no se pudo consultar la verificacion, no se muestra etiqueta.
+export function EntityBadge({ company, isEs }: { company: EntityWithVerification; isEs: boolean }) {
+  const badge = BADGES[company.status === "SUSPENDED" ? "SUSPENDED" : company.verificationStatus ?? ""];
+  if (!badge) return null;
+  const [es, en, color] = badge;
+  return <span className={`inline-block rounded-[10px] px-[10px] py-[3px] text-[10px] font-[700] uppercase ${color}`}>{isEs ? es : en}</span>;
+}
+
+// Motivo que escribio el admin; solo si la solicitud esta rechazada.
+export function RejectionReason({ company, isEs }: { company: EntityWithVerification; isEs: boolean }) {
+  if (company.verificationStatus !== "REJECTED" || !company.rejectionReason) return null;
+  return (
+    <div className="break-words rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-[12px] py-[10px] text-[12px] text-[#991b1b]">
+      <span className="font-[700]">{isEs ? "Motivo del rechazo: " : "Reason for rejection: "}</span>
+      {company.rejectionReason}
+    </div>
+  );
+}
+
 // Detalle + edicion de una entidad del lender (PATCH solo con lo que cambio).
 // El back no acepta null: un opcional vacio no se envia (no se puede borrar). `status` lo cambia solo el admin.
 export default function EntityDetailModal({
@@ -17,7 +47,7 @@ export default function EntityDetailModal({
   onClose,
   onSaved,
 }: {
-  company: LenderCompany;
+  company: EntityWithVerification;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -68,16 +98,17 @@ export default function EntityDetailModal({
 
   const input = "w-full rounded-[6px] border border-[#e6ebf1] bg-white px-[12px] py-[9px] font-sans text-[13px] text-[#0a2540] outline-none transition-colors focus:border-[#635bff]";
   const label = "mb-[5px] block text-[11px] font-[700] uppercase tracking-[0.4px] text-[#8898aa]";
-  const active = company.status === "ACTIVE";
 
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0a2540]/70 p-4 backdrop-blur-sm">
       <form onSubmit={submit} className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[14px] border border-[#e6ebf1] bg-white p-[24px] shadow-2xl">
         <div className="mb-[16px] flex items-start justify-between">
           <h2 className="text-[18px] font-[800] text-[#0a2540]">{isEs ? "Detalle de la entidad" : "Entity details"}</h2>
-          <span className={`rounded-[10px] px-[10px] py-[3px] text-[10px] font-[700] uppercase ${active ? "bg-[#e8f5e9] text-[#2e7d32]" : "bg-[#f6f9fc] text-[#8898aa]"}`}>
-            {company.status}
-          </span>
+          <EntityBadge company={company} isEs={isEs} />
+        </div>
+
+        <div className="mb-[14px] empty:hidden">
+          <RejectionReason company={company} isEs={isEs} />
         </div>
 
         {error && <div className="mb-[14px] rounded-[6px] border border-red-200 bg-red-50 px-[12px] py-[10px] text-[13px] text-red-600">{error}</div>}
