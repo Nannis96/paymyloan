@@ -1,0 +1,276 @@
+From 56fe17d430adffd1e222f99c02fe4d7707cfc24b Mon Sep 17 00:00:00 2001
+From: Spencer Shadrach <spencer@local>
+Date: Tue, 1 Dec 2026 15:28:25 -0600
+Subject: [PATCH] fix(dual-dashboard): roles reales en login, panel activo
+ validado y guard sin respuestas viejas
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- login: tras autenticar consulta GET /auth/me para obtener los roles activos
+  (login/2fa solo traen user.role), asi el selector de panel se abre para
+  cuentas duales o va al ultimo panel valido de la pestaña
+- roles.ts: savedDashboardFor(roles) valida el panel guardado contra los roles
+  reales; nunca concede un rol
+- SiteShell: cancela la verificacion de /auth/me si la ruta cambia o el shell se
+  desmonta (evita que una respuesta vieja pise el panel activo o redirija)
+- BackToDashboard: usa los roles de /auth/me + panel guardado, no el JWT
+- ACTIVE_DASHBOARD_KEY en lugar del literal duplicado
+---
+ app/components/ambos/BackToDashboard.tsx   | 32 ++++------------------
+ app/components/ambos/DashboardSwitcher.tsx |  4 +--
+ app/components/layout/SiteShell.tsx        | 21 ++++++++------
+ app/lib/apiFetch.ts                        |  3 +-
+ app/lib/roles.ts                           |  8 ++++++
+ app/login/page.tsx                         | 23 +++++++++++-----
+ 6 files changed, 46 insertions(+), 45 deletions(-)
+
+diff --git a/app/components/ambos/BackToDashboard.tsx b/app/components/ambos/BackToDashboard.tsx
+index 533caaf..2d88892 100644
+--- a/app/components/ambos/BackToDashboard.tsx
++++ b/app/components/ambos/BackToDashboard.tsx
+@@ -1,36 +1,16 @@
+ "use client";
+ 
+ import Link from "next/link";
+-import { useEffect, useState } from "react";
+ import { useSite } from "@/app/components/layout/SiteShell";
+ 
+-import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE } from "@/app/lib/roles";
++import { HOME_BY_ROLE, savedDashboardFor } from "@/app/lib/roles";
+ 
+ export default function BackToDashboard() {
+-  const { t } = useSite();
+-  const [dashboardUrl, setDashboardUrl] = useState("/");
+-
+-  useEffect(() => {
+-    // Si el usuario tiene un dashboard activo guardado (cuentas duales), volver ahi
+-    const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
+-    if (saved) {
+-      setDashboardUrl(saved);
+-      return;
+-    }
+-
+-    // Fallback: decodificar el token para saber a donde regresar
+-    const token = localStorage.getItem("accessToken");
+-    if (token) {
+-      try {
+-        const payload = JSON.parse(atob(token.split(".")[1]));
+-        if (payload.role && HOME_BY_ROLE[payload.role]) {
+-          setDashboardUrl(HOME_BY_ROLE[payload.role]);
+-        }
+-      } catch (e) {
+-        console.error("Error al decodificar token", e);
+-      }
+-    }
+-  }, []);
++  const { t, userRoles } = useSite();
++  // Volver al panel en el que estaba el usuario (si aun tiene ese rol); si no, al de su
++  // primer rol activo. Los roles salen de /auth/me (SiteShell), no del JWT, que solo trae uno.
++  // Se calcula en el render: SiteShell solo pinta esto en el cliente, tras verificar la sesion.
++  const dashboardUrl = savedDashboardFor(userRoles) ?? HOME_BY_ROLE[userRoles[0]] ?? "/";
+ 
+   return (
+     <Link
+diff --git a/app/components/ambos/DashboardSwitcher.tsx b/app/components/ambos/DashboardSwitcher.tsx
+index 487ffa2..6558bc5 100644
+--- a/app/components/ambos/DashboardSwitcher.tsx
++++ b/app/components/ambos/DashboardSwitcher.tsx
+@@ -3,7 +3,7 @@
+ import { usePathname, useRouter } from "next/navigation";
+ import { ArrowLeftRight } from "lucide-react";
+ import { useSite } from "@/app/components/layout/SiteShell";
+-import { HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
++import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
+ 
+ export default function DashboardSwitcher({
+   className = "",
+@@ -25,7 +25,7 @@ export default function DashboardSwitcher({
+     if (currentRole === targetRole) return;
+     const targetUrl = HOME_BY_ROLE[targetRole];
+     if (!targetUrl) return;
+-    sessionStorage.setItem("pml-active-dashboard", targetUrl);
++    sessionStorage.setItem(ACTIVE_DASHBOARD_KEY, targetUrl);
+     router.push(targetUrl);
+   };
+ 
+diff --git a/app/components/layout/SiteShell.tsx b/app/components/layout/SiteShell.tsx
+index dee8718..d29aee0 100644
+--- a/app/components/layout/SiteShell.tsx
++++ b/app/components/layout/SiteShell.tsx
+@@ -12,7 +12,7 @@ import {
+ import { usePathname, useRouter } from "next/navigation";
+ import { API_ROUTES } from "@/app/lib/endpoints";
+ import { apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
+-import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
++import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower, roleForPath, savedDashboardFor } from "@/app/lib/roles";
+ import en from "@/content/en";
+ import type { Copy, Lang } from "@/content/copy";
+ import {
+@@ -149,6 +149,9 @@ export default function SiteShell({
+   }, [resolvedTheme]);
+ 
+   useEffect(() => {
++    // Si la ruta cambia o el shell se desmonta (p. ej. al cambiar de panel) antes de
++    // que responda /auth/me, esa respuesta vieja ya no debe redirigir ni pisar el panel activo.
++    let cancelado = false;
+     const checkAuth = async () => {
+       // Rutas que requieren que el usuario este autenticado
+       const protectedRoutes = [
+@@ -175,6 +178,7 @@ export default function SiteShell({
+ 
+         try {
+           const res = await apiFetch(API_ROUTES.auth.me);
++          if (cancelado) return;
+ 
+           if (!res.ok) {
+             cerrarSesion();
+@@ -182,17 +186,12 @@ export default function SiteShell({
+           }
+           // Cada rol, su dashboard. `roles` puede traer LENDER y BORROWER a la vez.
+           const me = (await res.json())?.data;
++          if (cancelado) return;
+           const roles: string[] = (me?.roles ?? [me?.user?.role]).filter(Boolean);
+           setUserRoles(roles);
+           const required = roleForPath(pathname);
+           if (required && !roles.includes(required)) {
+-            const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
+-            const savedRole = roleForPath(saved);
+-            const fallback =
+-              saved && savedRole && roles.includes(savedRole)
+-                ? saved
+-                : HOME_BY_ROLE[roles[0]] ?? "/";
+-            router.replace(fallback);
++            router.replace(savedDashboardFor(roles) ?? HOME_BY_ROLE[roles[0]] ?? "/");
+             return;
+           }
+           if (required && HOME_BY_ROLE[required]) {
+@@ -200,6 +199,7 @@ export default function SiteShell({
+           }
+           setIsVerifying(false);
+         } catch (err) {
++          if (cancelado) return;
+           console.error("Auth check error:", err);
+           router.push("/login");
+         }
+@@ -209,6 +209,9 @@ export default function SiteShell({
+     };
+ 
+     checkAuth();
++    return () => {
++      cancelado = true;
++    };
+   }, [pathname, router]);
+ 
+   // Pantalla de carga para evitar destellos de informacion protegida
+@@ -222,7 +225,7 @@ export default function SiteShell({
+     );
+   }
+ 
+-  const isDualRole = userRoles.includes("LENDER") && userRoles.includes("BORROWER");
++  const isDualRole = isDualLenderBorrower(userRoles);
+ 
+   return (
+     <SiteContext.Provider
+diff --git a/app/lib/apiFetch.ts b/app/lib/apiFetch.ts
+index d9be426..933f1d8 100644
+--- a/app/lib/apiFetch.ts
++++ b/app/lib/apiFetch.ts
+@@ -1,10 +1,11 @@
+ import { API_ROUTES } from "./endpoints";
++import { ACTIVE_DASHBOARD_KEY } from "./roles";
+ 
+ // Limpia la sesion local y manda a /login. Unico lugar que lo hace.
+ export const cerrarSesion = () => {
+   localStorage.removeItem("accessToken");
+   localStorage.removeItem("refreshToken");
+-  sessionStorage.removeItem("pml-active-dashboard");
++  sessionStorage.removeItem(ACTIVE_DASHBOARD_KEY);
+   window.location.href = "/login";
+ };
+ 
+diff --git a/app/lib/roles.ts b/app/lib/roles.ts
+index c35775d..67089cc 100644
+--- a/app/lib/roles.ts
++++ b/app/lib/roles.ts
+@@ -14,3 +14,11 @@ export const ACTIVE_DASHBOARD_KEY = "pml-active-dashboard";
+ 
+ export const isDualLenderBorrower = (roles: string[]) =>
+   roles.includes("LENDER") && roles.includes("BORROWER");
++
++// Panel guardado en esta pestaña, solo si el usuario todavia tiene ese rol.
++// Nunca concede un rol: un valor viejo o manipulado se ignora.
++export const savedDashboardFor = (roles: string[]) => {
++  if (typeof window === "undefined") return null;
++  const role = roleForPath(sessionStorage.getItem(ACTIVE_DASHBOARD_KEY));
++  return role && roles.includes(role) ? HOME_BY_ROLE[role] : null;
++};
+diff --git a/app/login/page.tsx b/app/login/page.tsx
+index 17ba29f..2dfb559 100644
+--- a/app/login/page.tsx
++++ b/app/login/page.tsx
+@@ -8,8 +8,9 @@ import SiteShell, { useSite } from "@/app/components/layout/SiteShell";
+ //import RegisterForm from "@/app/components/landing/RegisterForm"; //para cuando termine version beta
+ import PreRegisterForm from "@/app/components/landing/PreRegisterForm";
+ import { API_ROUTES } from "@/app/lib/endpoints";
+-import { cerrarSesion } from "@/app/lib/apiFetch";
+-import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower } from "@/app/lib/roles";
++import { api, cerrarSesion } from "@/app/lib/apiFetch";
++import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower, savedDashboardFor } from "@/app/lib/roles";
++import type { Me } from "@/app/types/api";
+ 
+ function LoginContent() {
+   const { t: siteT } = useSite();
+@@ -51,7 +52,7 @@ function LoginContent() {
+         if (!me) return;
+         const roles: string[] = (me.roles ?? [me.user?.role]).filter(Boolean);
+         if (isDualLenderBorrower(roles)) {
+-          const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
++          const saved = savedDashboardFor(roles);
+           if (saved) {
+             router.replace(saved);
+           } else {
+@@ -64,12 +65,20 @@ function LoginContent() {
+       .catch(() => {});
+   }, [router]);
+ 
+-  const processSuccessfulLogin = (data: any) => {
++  const processSuccessfulLogin = async (data: any) => {
+     localStorage.setItem("accessToken", data.accessToken);
+     localStorage.setItem("refreshToken", data.refreshToken);
+ 
+-    const roles: string[] = (data.roles ?? [data.user?.role]).filter(Boolean);
++    // POST /auth/login (y /login/2fa) solo trae `user.role` (rol de registro); los roles
++    // activos de una cuenta dual vienen de GET /auth/me. Si /me falla, usamos lo del login.
++    const me = await api<Me>(API_ROUTES.auth.me).catch(() => null);
++    const roles: string[] = (me?.roles ?? data.roles ?? [data.user?.role]).filter(Boolean);
+     if (isDualLenderBorrower(roles)) {
++      const saved = savedDashboardFor(roles);
++      if (saved) {
++        router.push(saved);
++        return;
++      }
+       setNeeds2FA(false);
+       setShowRoleModal(true);
+       return;
+@@ -130,7 +139,7 @@ function LoginContent() {
+         setNeeds2FA(true);
+         setPendingToken(json.data.pendingToken);
+       } else {
+-        processSuccessfulLogin(json.data);
++        await processSuccessfulLogin(json.data);
+       }
+     } catch (err) {
+       setError(err instanceof Error ? err.message : t.errorNetwork);
+@@ -156,7 +165,7 @@ function LoginContent() {
+         throw new Error(json.error?.message || t.error2FA);
+       }
+ 
+-      processSuccessfulLogin(json.data);
++      await processSuccessfulLogin(json.data);
+     } catch (err) {
+       setError(err instanceof Error ? err.message : t.errorNetwork);
+     } finally {
+-- 
+2.47.3
+
