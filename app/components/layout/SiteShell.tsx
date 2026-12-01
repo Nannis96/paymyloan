@@ -12,7 +12,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import { apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
-import { HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
+import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
 import en from "@/content/en";
 import type { Copy, Lang } from "@/content/copy";
 import {
@@ -59,6 +59,8 @@ type SiteContextValue = {
   lastAppMode: "lender" | "borrower" |"why-pml"| null;
   activeTab: number;
   setActiveTab: (tab: number) => void;
+  userRoles: string[];
+  isDualRole: boolean;
 };
 
 const SiteContext = createContext<SiteContextValue | null>(null);
@@ -118,6 +120,7 @@ export default function SiteShell({
       .catch(() => {});
   }, []);
   const [isVerifying, setIsVerifying] = useState<boolean>(true);
+  const [userRoles, setUserRoles] = useState<string[]>([]);
 
   const handleSetAppMode = (mode: AppMode) => {
     if (appMode !== "general" && mode === "general") {
@@ -179,11 +182,21 @@ export default function SiteShell({
           }
           // Cada rol, su dashboard. `roles` puede traer LENDER y BORROWER a la vez.
           const me = (await res.json())?.data;
-          const roles: string[] = me?.roles ?? [me?.user?.role];
+          const roles: string[] = (me?.roles ?? [me?.user?.role]).filter(Boolean);
+          setUserRoles(roles);
           const required = roleForPath(pathname);
           if (required && !roles.includes(required)) {
-            router.replace(HOME_BY_ROLE[roles[0]] ?? "/");
+            const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
+            const savedRole = roleForPath(saved);
+            const fallback =
+              saved && savedRole && roles.includes(savedRole)
+                ? saved
+                : HOME_BY_ROLE[roles[0]] ?? "/";
+            router.replace(fallback);
             return;
+          }
+          if (required && HOME_BY_ROLE[required]) {
+            sessionStorage.setItem(ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE[required]);
           }
           setIsVerifying(false);
         } catch (err) {
@@ -209,6 +222,8 @@ export default function SiteShell({
     );
   }
 
+  const isDualRole = userRoles.includes("LENDER") && userRoles.includes("BORROWER");
+
   return (
     <SiteContext.Provider
       value={{
@@ -222,6 +237,8 @@ export default function SiteShell({
         lastAppMode,
         activeTab,
         setActiveTab,
+        userRoles,
+        isDualRole,
       }}
     >
       {!isMinimal && (isDashboard ? <DashboardHeader /> : <LandingHeader />)}

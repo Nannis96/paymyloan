@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SiteShell, { useSite } from "@/app/components/layout/SiteShell";
 import LogoutButton from "@/app/components/ambos/LogoutButton";
+import DashboardSwitcher from "@/app/components/ambos/DashboardSwitcher";
 import LangToggle from "@/app/components/ambos/LangToggle";
 import ThemeToggle from "@/app/components/ambos/ThemeToggle";
 import { useUnreadMessages } from "@/app/lib/useUnreadMessages";
@@ -76,6 +77,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           PayMy<span className="text-ink">Loan</span>.ai
         </Link>
         <div className="flex items-center gap-[16px]">
+          <DashboardSwitcher />
           <LangToggle className="h-[30px] rounded-[4px] px-2 text-[11px] font-[700] text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" />
           <ThemeToggle className="h-[30px] w-[30px] rounded-[4px] text-ink-3 hover:bg-surface-2 hover:text-ink transition-colors" iconSize={15} />
           

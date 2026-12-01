@@ -57,7 +57,41 @@ export const auth: typeof Es = {
     }
   },
 
-  loginPage: { title: "Log In", subtitle: "Enter your credentials to manage your loans.", cardTitle: "SECURE LOGIN", emailLabel: "Email address", emailPlaceholder: "email@example.com", passwordLabel: "Password", passwordPlaceholder: "Enter your password", submit: "SIGN IN", forgot: "I'VE FORGOTTEN MY PASSWORD", back: "BACK TO HOME", noAccount: "Don't have an account yet?", signup: "Be one of the first to join the waitlist", processing: "Processing...", twoFactorTitle: "2FA VERIFICATION", twoFactorDesc: "Enter the 6-digit code from your authenticator app or a recovery code.", twoFactorLabel: "Verification code", twoFactorPlaceholder: "E.g. 123456", twoFactorVerifying: "Verifying...", twoFactorConfirm: "CONFIRM", twoFactorCancel: "Cancel", errorDefault: "Failed to log in", error2FA: "Incorrect or expired 2FA code", errorNetwork: "Unknown network error", },
+  loginPage: {
+    title: "Log In",
+    subtitle: "Enter your credentials to manage your loans.",
+    cardTitle: "SECURE LOGIN",
+    emailLabel: "Email address",
+    emailPlaceholder: "email@example.com",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Enter your password",
+    submit: "SIGN IN",
+    forgot: "I'VE FORGOTTEN MY PASSWORD",
+    back: "BACK TO HOME",
+    noAccount: "Don't have an account yet?",
+    signup: "Be one of the first to join the waitlist",
+    processing: "Processing...",
+    twoFactorTitle: "2FA VERIFICATION",
+    twoFactorDesc: "Enter the 6-digit code from your authenticator app or a recovery code.",
+    twoFactorLabel: "Verification code",
+    twoFactorPlaceholder: "E.g. 123456",
+    twoFactorVerifying: "Verifying...",
+    twoFactorConfirm: "CONFIRM",
+    twoFactorCancel: "Cancel",
+    errorDefault: "Failed to log in",
+    error2FA: "Incorrect or expired 2FA code",
+    errorNetwork: "Unknown network error",
+    roleSelector: {
+      title: "Choose your dashboard",
+      subtitle: "Your account has active lender and borrower profiles. Which one would you like to open now?",
+      lenderTitle: "Lender Dashboard",
+      lenderDesc: "Browse deals, manage active loans, and track your offers.",
+      borrowerTitle: "Borrower Dashboard",
+      borrowerDesc: "Post deals, review your contracts, and manage your payments.",
+      switchHint: "You can switch dashboards anytime from the top bar.",
+      logout: "Log out",
+    },
+  },
 
   verifyEmail: {
     borrower: {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SiteShell, { useSite } from "@/app/components/layout/SiteShell";
 import LogoutButton from "@/app/components/ambos/LogoutButton";
+import DashboardSwitcher from "@/app/components/ambos/DashboardSwitcher";
 import LangToggle from "@/app/components/ambos/LangToggle";
 import ThemeToggle from "@/app/components/ambos/ThemeToggle";
 import { useUnreadMessages } from "@/app/lib/useUnreadMessages";
@@ -12,9 +13,9 @@ import { useUnreadNotifications } from "@/app/lib/useUnreadNotifications";
 export default function LenderDashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  /* Si estamos en la ruta de verificacion, devolvemos a los hijos sin la barra lateral */
+  /* En /verify omitimos la barra lateral pero mantenemos SiteShell para proteger la ruta */
   if (pathname.includes("/verify")) {
-    return <>{children}</>;
+    return <SiteShell isMinimal={true}>{children}</SiteShell>;
   }
 
   return (
@@ -99,6 +100,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           PayMy<span className="text-[#0a2540]">Loan</span>.ai
         </Link>
         <div className="flex items-center gap-2 sm:gap-[16px]">
+          <DashboardSwitcher />
           <LangToggle className="h-[30px] sm:h-[34px] rounded-[4px] px-2 sm:px-3 text-[11px] sm:text-[12px] font-[700] text-[#aab7c4] hover:bg-[#f6f9fc] hover:text-[#0a2540] transition-colors" />
           <ThemeToggle className="h-[30px] sm:h-[34px] w-[30px] sm:w-[34px] rounded-[4px] text-[#aab7c4] hover:bg-[#f6f9fc] hover:text-[#0a2540] transition-colors" iconSize={16} />
           <LogoutButton className="hidden sm:flex h-[34px] rounded-[4px] px-3 text-[12px] font-[700] text-[#aab7c4] hover:bg-[#f6f9fc] hover:text-[#c62626] transition-colors" iconSize={16} />

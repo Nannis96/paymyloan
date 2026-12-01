@@ -4,6 +4,7 @@ import { API_ROUTES } from "./endpoints";
 export const cerrarSesion = () => {
   localStorage.removeItem("accessToken");
   localStorage.removeItem("refreshToken");
+  sessionStorage.removeItem("pml-active-dashboard");
   window.location.href = "/login";
 };
 

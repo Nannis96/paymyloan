@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { X, Lock } from "lucide-react";
+import { X, Lock, Landmark, Building2, LogOut } from "lucide-react";
 import SiteShell, { useSite } from "@/app/components/layout/SiteShell";
 //import RegisterForm from "@/app/components/landing/RegisterForm"; //para cuando termine version beta
 import PreRegisterForm from "@/app/components/landing/PreRegisterForm";
 import { API_ROUTES } from "@/app/lib/endpoints";
-import { HOME_BY_ROLE } from "@/app/lib/roles";
+import { cerrarSesion } from "@/app/lib/apiFetch";
+import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower } from "@/app/lib/roles";
 
 function LoginContent() {
   const { t: siteT } = useSite();
@@ -33,11 +34,79 @@ function LoginContent() {
   // Estado para selector de rol previo a SSO
   const [ssoRole, setSsoRole] = useState<"lender" | "borrower">("lender");
 
+  // Estado para modal de seleccion de dashboard en usuarios duales
+  const [showRoleModal, setShowRoleModal] = useState(false);
+
+  // Si el usuario recarga /login con sesion activa, recuperar destino o reabrir modal dual
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    if (!token) return;
+
+    fetch(API_ROUTES.auth.me, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const me = json?.data;
+        if (!me) return;
+        const roles: string[] = (me.roles ?? [me.user?.role]).filter(Boolean);
+        if (isDualLenderBorrower(roles)) {
+          const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
+          if (saved) {
+            router.replace(saved);
+          } else {
+            setShowRoleModal(true);
+          }
+        } else if (roles[0] && HOME_BY_ROLE[roles[0]]) {
+          router.replace(HOME_BY_ROLE[roles[0]]);
+        }
+      })
+      .catch(() => {});
+  }, [router]);
+
   const processSuccessfulLogin = (data: any) => {
     localStorage.setItem("accessToken", data.accessToken);
     localStorage.setItem("refreshToken", data.refreshToken);
-    
-    router.push(HOME_BY_ROLE[data.user.role] ?? "/");
+
+    const roles: string[] = (data.roles ?? [data.user?.role]).filter(Boolean);
+    if (isDualLenderBorrower(roles)) {
+      setNeeds2FA(false);
+      setShowRoleModal(true);
+      return;
+    }
+
+    const target = HOME_BY_ROLE[roles[0]] ?? "/";
+    sessionStorage.setItem(ACTIVE_DASHBOARD_KEY, target);
+    router.push(target);
+  };
+
+  const handleSelectDashboard = (role: "LENDER" | "BORROWER") => {
+    const target = HOME_BY_ROLE[role];
+    sessionStorage.setItem(ACTIVE_DASHBOARD_KEY, target);
+    setShowRoleModal(false);
+    router.push(target);
+  };
+
+  const handleCancelRoleSelection = async () => {
+    try {
+      const token = localStorage.getItem("accessToken");
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (token && refreshToken) {
+        await fetch(API_ROUTES.auth.logout, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ refreshToken }),
+        });
+      }
+    } catch {
+      // Ignoramos error de red y limpiamos sesion local igualmente
+    } finally {
+      setShowRoleModal(false);
+      cerrarSesion();
+    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -289,6 +358,78 @@ function LoginContent() {
               <X size={18} />
             </button>
             <PreRegisterForm />
+          </div>
+        </div>
+      )}
+    {/* MODAL SELECTOR DE DASHBOARD (USUARIOS DUALES) */}
+      {showRoleModal && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-ink/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-[520px] rounded-2xl border border-rule bg-surface p-8 shadow-xl">
+            <h2 className="mb-2 text-[22px] font-bold tracking-tight text-ink">
+              {t.roleSelector.title}
+            </h2>
+            <p className="mb-6 text-[14px] text-ink-3">
+              {t.roleSelector.subtitle}
+            </p>
+
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => handleSelectDashboard("LENDER")}
+                className="group flex w-full items-center gap-4 rounded-xl border-2 border-rule bg-bg p-4 text-left transition-all hover:border-accent hover:bg-accent-soft/40"
+              >
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white">
+                  <Landmark size={22} />
+                </div>
+                <div className="flex-1">
+                  <div className="text-[16px] font-bold text-ink">
+                    {t.roleSelector.lenderTitle}
+                  </div>
+                  <div className="text-[13px] text-ink-2">
+                    {t.roleSelector.lenderDesc}
+                  </div>
+                </div>
+                <span className="text-lg text-accent transition-transform group-hover:translate-x-1">
+                  &rarr;
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectDashboard("BORROWER")}
+                className="group flex w-full items-center gap-4 rounded-xl border-2 border-rule bg-bg p-4 text-left transition-all hover:border-accent hover:bg-accent-soft/40"
+              >
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white">
+                  <Building2 size={22} />
+                </div>
+                <div className="flex-1">
+                  <div className="text-[16px] font-bold text-ink">
+                    {t.roleSelector.borrowerTitle}
+                  </div>
+                  <div className="text-[13px] text-ink-2">
+                    {t.roleSelector.borrowerDesc}
+                  </div>
+                </div>
+                <span className="text-lg text-accent transition-transform group-hover:translate-x-1">
+                  &rarr;
+                </span>
+              </button>
+            </div>
+
+            <p className="mt-5 text-center text-[12px] text-ink-3">
+              {t.roleSelector.switchHint}
+            </p>
+
+            <div className="mt-5 border-t border-rule pt-4 text-center">
+              <button
+                type="button"
+                onClick={handleCancelRoleSelection}
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-3 transition-colors hover:text-crit"
+              >
+                <LogOut size={14} />
+                {t.roleSelector.logout}
+              </button>
+            </div>
           </div>
         </div>
       )}
