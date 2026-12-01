@@ -32,7 +32,8 @@ export default function MessagesView() {
   const current = threads?.find((th) => threadKey(th) === selectedKey);
   const borrowerId = current?.borrowerProfile?.id ?? current?.lastMessage.borrowerProfileId;
   const lenderCompanyId = current?.lastMessage.lenderCompanyId;
-  const borrowerName = current?.borrowerProfile?.user?.name ?? "";
+  const hiddenName = lang === "es" ? "Prestatario (identidad oculta)" : "Borrower (identity hidden)";
+  const borrowerName = current ? current.borrowerProfile?.user?.name ?? hiddenName : "";
 
   // ponytail: polling cada POLL_MS en vez de push (SSE/WebSocket) hasta que el back lo ofrezca.
   useEffect(() => {
@@ -177,7 +178,6 @@ export default function MessagesView() {
             {threadsError && <div className="p-[14px_20px] text-[12px] text-[#df1b41]">{threadsError}</div>}
             {threads?.length === 0 && <div className="p-[14px_20px] text-[12px] text-[#8898aa]">{m.noThreads}</div>}
             {threads?.map((th) => {
-              const id = th.borrowerProfile?.id ?? th.lastMessage.borrowerProfileId;
               const active = threadKey(th) === selectedKey;
               return (
                 <div
@@ -186,7 +186,7 @@ export default function MessagesView() {
                   className={`cursor-pointer border-b border-[#f0f4f8] border-l-[3px] p-[14px_20px] transition-colors hover:bg-[#f8f9ff] ${active ? "bg-[#f0efff] border-l-[#635bff]" : "border-l-transparent"}`}
                 >
                   <div className="mb-[4px] flex items-center justify-between">
-                    <div className="mb-[2px] text-[13px] font-[700] text-[#0a2540]">{th.borrowerProfile?.user?.name ?? id}</div>
+                    <div className="mb-[2px] text-[13px] font-[700] text-[#0a2540]">{th.borrowerProfile?.user?.name ?? hiddenName}</div>
                     <div className="text-[11px] text-[#aab7c4]">{new Date(th.lastMessage.createdAt).toLocaleDateString()}</div>
                   </div>
                   <div className="flex items-center justify-between gap-[8px]">

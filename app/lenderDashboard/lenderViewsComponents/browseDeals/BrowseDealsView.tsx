@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { API_ROUTES } from "@/app/lib/endpoints";
+import OffersSentView from "../OffersSentView";
 
 // Interfaces para mapear los datos del backend a la vista
 interface PropertyData {
@@ -274,6 +275,11 @@ export default function BrowseDealsView() {
           })}
         </div>
       )}
+
+      {/* MIS OFERTAS ENVIADAS */}
+      <div className="mt-[40px] border-t border-[#e6ebf1] pt-[28px]">
+        <OffersSentView />
+      </div>
     </div>
   );
 }

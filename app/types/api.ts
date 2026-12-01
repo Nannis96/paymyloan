@@ -167,6 +167,7 @@ export interface Quote {
   message: string | null;
   status: LoanQuoteStatus;
   expiresAt: ISODate | null;
+  negotiationStartedAt: ISODate | null;
   createdAt: ISODate;
   updatedAt: ISODate;
 }
@@ -198,7 +199,8 @@ export interface Message {
 
 /** Fila de GET .../messages/threads (la contraparte depende del rol que consulta). */
 export interface MessageThread {
-  borrowerProfile?: { id: string; user?: { name: string }; [k: string]: unknown };
+  /** `user` es null mientras la identidad del prestatario siga oculta. */
+  borrowerProfile?: { id: string; user?: { name: string } | null; [k: string]: unknown };
   lenderCompany?: LenderCompanySummary;
   lastMessage: Message;
   unreadCount: number;

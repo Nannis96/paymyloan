@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { apiFetch } from "@/app/lib/apiFetch";
 import { API_ROUTES } from "@/app/lib/endpoints";
+import QuoteHistory from "@/app/components/ambos/QuoteHistory";
+import NegotiateForm from "./NegotiateForm";
 
 export default function DealView() {
   const params = useParams();
@@ -19,6 +21,8 @@ export default function DealView() {
   const [quotes, setQuotes] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSelecting, setIsSelecting] = useState(false);
+  const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   
   // Estado para el modal de elementos bloqueados
@@ -81,15 +85,15 @@ export default function DealView() {
     }
 
     fetchDealData();
-  }, [id]);
+  }, [id, reloadKey]);
 
-  const handleSelectQuote = async (quoteId: string) => {
+  const handleSelectQuote = async (quoteId: string, offerRoundId?: string) => {
     if (!confirm(isEs ? "¿Estás seguro de aceptar esta oferta? Esto creará el contrato formal automáticamente." : "Are you sure you want to accept this offer? This will automatically create the formal contract.")) return;
     
     setIsSelecting(true);
     try {
       const selectUrl = `${API_ROUTES.borrowers.meLoanRequests}/${id}/quotes/${quoteId}/select`;
-      const res = await apiFetch(selectUrl, { method: "POST" });
+      const res = await apiFetch(selectUrl, { method: "POST", body: JSON.stringify({ offerRoundId }) });
       
       if (res.ok) {
         alert(isEs ? "¡Oferta aceptada con éxito! Redirigiendo a tus contratos..." : "Offer accepted successfully! Redirecting to your contracts...");
@@ -97,6 +101,7 @@ export default function DealView() {
       } else {
         const err = await res.json();
         alert(err.error?.message || "Error al aceptar la oferta");
+        setReloadKey((k) => k + 1); // la oferta pudo cambiar: mostrar la vigente
       }
     } catch (error) {
       console.error("Error seleccionando la oferta:", error);
@@ -333,7 +338,7 @@ export default function DealView() {
                     )}
                     <div className="mb-3">
                       <div className="text-[10px] font-[700] uppercase tracking-[0.5px] text-ink-3">{isEs ? "Prestamista" : "Lender"}</div>
-                      <div className="text-[13px] font-[800] text-ink">{quote.lenderCompanyId || "Inversor Privado"}</div>
+                      <div className="text-[13px] font-[800] text-ink">{quote.lenderCompany?.companyName || (isEs ? "Inversor Privado" : "Private Investor")}</div>
                     </div>
                     
                     <div className="grid grid-cols-2 gap-3 mb-4">
@@ -347,10 +352,35 @@ export default function DealView() {
                       </div>
                     </div>
 
+                    {quote.rounds?.length > 0 && (
+                      <div className="mb-3">
+                        <QuoteHistory rounds={quote.rounds} viewer="BORROWER" isEs={isEs} />
+                      </div>
+                    )}
+
+                    {deal.status === 'PUBLISHED' && quote.status === 'SUBMITTED' && (
+                      negotiatingId === quote.id ? (
+                        <NegotiateForm
+                          dealId={id}
+                          quote={quote}
+                          isEs={isEs}
+                          onCancel={() => setNegotiatingId(null)}
+                          onSent={() => { setNegotiatingId(null); setReloadKey((k) => k + 1); }}
+                        />
+                      ) : (
+                        <button
+                          onClick={() => setNegotiatingId(quote.id)}
+                          className="mb-2 w-full py-[8px] border border-accent bg-white text-accent text-[12px] font-[700] rounded-[6px] hover:bg-accent-soft transition-colors"
+                        >
+                          {isEs ? "Negociar" : "Negotiate"}
+                        </button>
+                      )
+                    )}
+
                     {/* Botón de Aceptar Oferta (Oculto si el trato ya fue concretado) */}
                     {deal.status !== 'MATCHED' && quote.status === 'SUBMITTED' ? (
                       <button 
-                        onClick={() => handleSelectQuote(quote.id)}
+                        onClick={() => handleSelectQuote(quote.id, quote.rounds?.findLast((r: { authorRole: string }) => r.authorRole === "LENDER")?.id)}
                         disabled={isSelecting}
                         className="w-full py-[8px] bg-accent text-white text-[12px] font-[700] rounded-[6px] hover:bg-blue-700 transition-colors disabled:opacity-50"
                       >
