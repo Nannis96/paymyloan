@@ -7,6 +7,7 @@ import { useSite } from "@/app/components/layout/SiteShell";
 import { Lock, ChevronLeft } from "lucide-react";
 
 import QuoteHistory, { type QuoteRound } from "@/app/components/ambos/QuoteHistory";
+import PropertyGallery from "@/app/components/ambos/PropertyGallery";
 import SubmitOfferModal from "@/app/lenderDashboard/lenderViewsComponents/browseDeals/SubmitOfferModal";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -32,14 +33,6 @@ function LenderDealDetailContent() {
   // Términos con los que se abre el modal al responder una oferta propia.
   const [reply, setReply] = useState<any>(undefined);
   const [reloadKey, setReloadKey] = useState(0);
-
-  // Mock de fotos (Aun no soportado en la API segun API_REFERENCE.md)
-  const photos = [
-    "https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=600&q=80",
-    "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=600&q=80",
-    "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=600&q=80"
-  ];
-  const [mainPhoto, setMainPhoto] = useState(photos[0]);
 
   // Fetch del trato y la calificacion
   useEffect(() => {
@@ -158,24 +151,8 @@ function LenderDealDetailContent() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <div className="relative flex-1 overflow-hidden rounded-lg bg-surface-2 h-[240px] border border-rule">
-                  <img src={mainPhoto} alt="Property" className="h-full w-full object-cover" />
-                </div>
-                <div className="flex w-[80px] flex-col gap-1.5">
-                  {photos.map((src, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setMainPhoto(src)}
-                      className={`h-[62px] w-full overflow-hidden rounded-md border-2 transition-colors ${
-                        mainPhoto === src ? "border-accent" : "border-transparent"
-                      }`}
-                    >
-                      <img src={src} className="h-full w-full object-cover" alt="" />
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* key: al abrirse la dirección el mapa vuelve a la primera vista */}
+              <PropertyGallery key={displayAddress} loanRequestId={deal.id} property={deal.property || {}} isEs={isEs} />
             </div>
 
             {/* Borrower Profile */}

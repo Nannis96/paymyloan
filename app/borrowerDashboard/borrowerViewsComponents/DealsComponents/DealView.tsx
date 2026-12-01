@@ -7,6 +7,7 @@ import { useSite } from "@/app/components/layout/SiteShell";
 import { apiFetch } from "@/app/lib/apiFetch";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import QuoteHistory from "@/app/components/ambos/QuoteHistory";
+import PropertyGallery from "@/app/components/ambos/PropertyGallery";
 import NegotiateForm from "./NegotiateForm";
 
 export default function DealView() {
@@ -241,14 +242,10 @@ export default function DealView() {
                 </div>
               </div>
 
-              {/* Property Photo (Condicional) */}
-              {prop.imageUrl && (
-                <div className="w-[140px] h-[90px] shrink-0 rounded-[10px] border border-rule bg-surface-2 overflow-hidden shadow-sm">
-                  <img src={prop.imageUrl} alt="Property" className="w-full h-full object-cover" />
-                </div>
-              )}
             </div>
           </div>
+
+          <PropertyGallery loanRequestId={id} property={prop} isEs={isEs} />
 
           {/* Tarjeta de Finanzas */}
           <div className="rounded-[12px] border border-rule bg-surface p-[24px] shadow-sm">
