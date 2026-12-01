@@ -213,7 +213,7 @@ export default function DealView() {
         <span>&larr;</span> {isEs ? "Volver a mis tratos" : "Back to my deals"}
       </Link>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Columna Izquierda: Header + Detalles del Trato */}
         <div className="lg:col-span-2 space-y-6">
           
@@ -302,18 +302,6 @@ export default function DealView() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Columna Central: Ofertas / Quotes */}
-        <div className="lg:col-span-1 space-y-6">
-          
-          {/* Deal Analyzer Snapshot */}
-          <div className="rounded-[12px] border border-rule bg-surface p-[16px] shadow-sm text-center flex flex-col justify-center min-h-[80px]">
-            <div className="text-[11px] font-[800] uppercase tracking-[0.5px] text-ink-3 mb-3">
-              {isEs ? "Estado del Trato" : "Deal Snapshot"}
-            </div>
-            {renderProgressBar(deal.status, quotes.length)}
-          </div>
 
           {/* Ofertas Recibidas */}
           <div className="rounded-[12px] border border-accent bg-accent-soft p-[20px] shadow-sm">
@@ -391,14 +379,6 @@ export default function DealView() {
                   </div>
                 ))
               )}
-            </div>
-          </div>
-
-          {/* Lender Feedback */}
-          <div className="rounded-[12px] border border-rule bg-surface p-[20px] shadow-sm min-h-[120px]">
-            <h2 className="mb-[8px] text-[14px] font-[800] text-ink">{isEs ? "Comentarios del Prestamista" : "Lender Feedback"}</h2>
-            <div className="text-[12px] text-ink-3 leading-[1.6]">
-              {isEs ? "El feedback, condiciones iniciales y mensajes sobre este trato aparecerán aquí." : "Feedback, initial conditions, and messages regarding this deal will appear here."}
             </div>
           </div>
         </div>
@@ -484,6 +464,14 @@ export default function DealView() {
               )}
             </div>
           </details>
+
+          {/* Deal Analyzer Snapshot */}
+          <div className="rounded-[12px] border border-rule bg-surface p-[16px] shadow-sm text-center flex flex-col justify-center min-h-[80px]">
+            <div className="text-[11px] font-[800] uppercase tracking-[0.5px] text-ink-3 mb-3">
+              {isEs ? "Estado del Trato" : "Deal Snapshot"}
+            </div>
+            {renderProgressBar(deal.status, quotes.length)}
+          </div>
         </div>
       </div>
 
