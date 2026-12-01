@@ -14,3 +14,11 @@ export const ACTIVE_DASHBOARD_KEY = "pml-active-dashboard";
 
 export const isDualLenderBorrower = (roles: string[]) =>
   roles.includes("LENDER") && roles.includes("BORROWER");
+
+// Panel guardado en esta pestaña, solo si el usuario todavia tiene ese rol.
+// Nunca concede un rol: un valor viejo o manipulado se ignora.
+export const savedDashboardFor = (roles: string[]) => {
+  if (typeof window === "undefined") return null;
+  const role = roleForPath(sessionStorage.getItem(ACTIVE_DASHBOARD_KEY));
+  return role && roles.includes(role) ? HOME_BY_ROLE[role] : null;
+};

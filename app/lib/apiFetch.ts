@@ -1,10 +1,11 @@
 import { API_ROUTES } from "./endpoints";
+import { ACTIVE_DASHBOARD_KEY } from "./roles";
 
 // Limpia la sesion local y manda a /login. Unico lugar que lo hace.
 export const cerrarSesion = () => {
   localStorage.removeItem("accessToken");
   localStorage.removeItem("refreshToken");
-  sessionStorage.removeItem("pml-active-dashboard");
+  sessionStorage.removeItem(ACTIVE_DASHBOARD_KEY);
   window.location.href = "/login";
 };
 

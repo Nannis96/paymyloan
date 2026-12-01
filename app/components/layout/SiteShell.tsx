@@ -12,7 +12,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import { apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
-import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
+import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower, roleForPath, savedDashboardFor } from "@/app/lib/roles";
 import en from "@/content/en";
 import type { Copy, Lang } from "@/content/copy";
 import {
@@ -149,6 +149,9 @@ export default function SiteShell({
   }, [resolvedTheme]);
 
   useEffect(() => {
+    // Si la ruta cambia o el shell se desmonta (p. ej. al cambiar de panel) antes de
+    // que responda /auth/me, esa respuesta vieja ya no debe redirigir ni pisar el panel activo.
+    let cancelado = false;
     const checkAuth = async () => {
       // Rutas que requieren que el usuario este autenticado
       const protectedRoutes = [
@@ -175,6 +178,7 @@ export default function SiteShell({
 
         try {
           const res = await apiFetch(API_ROUTES.auth.me);
+          if (cancelado) return;
 
           if (!res.ok) {
             cerrarSesion();
@@ -182,17 +186,12 @@ export default function SiteShell({
           }
           // Cada rol, su dashboard. `roles` puede traer LENDER y BORROWER a la vez.
           const me = (await res.json())?.data;
+          if (cancelado) return;
           const roles: string[] = (me?.roles ?? [me?.user?.role]).filter(Boolean);
           setUserRoles(roles);
           const required = roleForPath(pathname);
           if (required && !roles.includes(required)) {
-            const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
-            const savedRole = roleForPath(saved);
-            const fallback =
-              saved && savedRole && roles.includes(savedRole)
-                ? saved
-                : HOME_BY_ROLE[roles[0]] ?? "/";
-            router.replace(fallback);
+            router.replace(savedDashboardFor(roles) ?? HOME_BY_ROLE[roles[0]] ?? "/");
             return;
           }
           if (required && HOME_BY_ROLE[required]) {
@@ -200,6 +199,7 @@ export default function SiteShell({
           }
           setIsVerifying(false);
         } catch (err) {
+          if (cancelado) return;
           console.error("Auth check error:", err);
           router.push("/login");
         }
@@ -209,6 +209,9 @@ export default function SiteShell({
     };
 
     checkAuth();
+    return () => {
+      cancelado = true;
+    };
   }, [pathname, router]);
 
   // Pantalla de carga para evitar destellos de informacion protegida
@@ -222,7 +225,7 @@ export default function SiteShell({
     );
   }
 
-  const isDualRole = userRoles.includes("LENDER") && userRoles.includes("BORROWER");
+  const isDualRole = isDualLenderBorrower(userRoles);
 
   return (
     <SiteContext.Provider

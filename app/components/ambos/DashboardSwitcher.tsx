@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
 import { useSite } from "@/app/components/layout/SiteShell";
-import { HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
+import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, roleForPath } from "@/app/lib/roles";
 
 export default function DashboardSwitcher({
   className = "",
@@ -25,7 +25,7 @@ export default function DashboardSwitcher({
     if (currentRole === targetRole) return;
     const targetUrl = HOME_BY_ROLE[targetRole];
     if (!targetUrl) return;
-    sessionStorage.setItem("pml-active-dashboard", targetUrl);
+    sessionStorage.setItem(ACTIVE_DASHBOARD_KEY, targetUrl);
     router.push(targetUrl);
   };
 

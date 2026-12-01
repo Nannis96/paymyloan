@@ -8,8 +8,9 @@ import SiteShell, { useSite } from "@/app/components/layout/SiteShell";
 //import RegisterForm from "@/app/components/landing/RegisterForm"; //para cuando termine version beta
 import PreRegisterForm from "@/app/components/landing/PreRegisterForm";
 import { API_ROUTES } from "@/app/lib/endpoints";
-import { cerrarSesion } from "@/app/lib/apiFetch";
-import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower } from "@/app/lib/roles";
+import { api, cerrarSesion } from "@/app/lib/apiFetch";
+import { ACTIVE_DASHBOARD_KEY, HOME_BY_ROLE, isDualLenderBorrower, savedDashboardFor } from "@/app/lib/roles";
+import type { Me } from "@/app/types/api";
 
 function LoginContent() {
   const { t: siteT } = useSite();
@@ -51,7 +52,7 @@ function LoginContent() {
         if (!me) return;
         const roles: string[] = (me.roles ?? [me.user?.role]).filter(Boolean);
         if (isDualLenderBorrower(roles)) {
-          const saved = sessionStorage.getItem(ACTIVE_DASHBOARD_KEY);
+          const saved = savedDashboardFor(roles);
           if (saved) {
             router.replace(saved);
           } else {
@@ -64,12 +65,20 @@ function LoginContent() {
       .catch(() => {});
   }, [router]);
 
-  const processSuccessfulLogin = (data: any) => {
+  const processSuccessfulLogin = async (data: any) => {
     localStorage.setItem("accessToken", data.accessToken);
     localStorage.setItem("refreshToken", data.refreshToken);
 
-    const roles: string[] = (data.roles ?? [data.user?.role]).filter(Boolean);
+    // POST /auth/login (y /login/2fa) solo trae `user.role` (rol de registro); los roles
+    // activos de una cuenta dual vienen de GET /auth/me. Si /me falla, usamos lo del login.
+    const me = await api<Me>(API_ROUTES.auth.me).catch(() => null);
+    const roles: string[] = (me?.roles ?? data.roles ?? [data.user?.role]).filter(Boolean);
     if (isDualLenderBorrower(roles)) {
+      const saved = savedDashboardFor(roles);
+      if (saved) {
+        router.push(saved);
+        return;
+      }
       setNeeds2FA(false);
       setShowRoleModal(true);
       return;
@@ -130,7 +139,7 @@ function LoginContent() {
         setNeeds2FA(true);
         setPendingToken(json.data.pendingToken);
       } else {
-        processSuccessfulLogin(json.data);
+        await processSuccessfulLogin(json.data);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errorNetwork);
@@ -156,7 +165,7 @@ function LoginContent() {
         throw new Error(json.error?.message || t.error2FA);
       }
 
-      processSuccessfulLogin(json.data);
+      await processSuccessfulLogin(json.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errorNetwork);
     } finally {
