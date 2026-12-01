@@ -16,11 +16,12 @@ export interface LoanItem {
   startDate: string;
   maturityDate: string;
   borrowerName: string;
-  status: 'ACTIVE' | 'PENDING' | 'DELINQUENT' | 'PAID_OFF' | 'CLOSED';
+  status: 'DRAFT' | 'ACTIVE' | 'PENDING' | 'DELINQUENT' | 'PAID_OFF' | 'CLOSED';
 }
 
-// DRAFT no entra en ninguna tabla: todavia no es un prestamo.
+// DRAFT: asi nace el contrato cuando el borrower acepta una oferta.
 const STATUS_MAP: Record<string, LoanItem['status']> = {
+  DRAFT: 'DRAFT',
   ACTIVE: 'ACTIVE',
   PENDING_ACCEPTANCE: 'PENDING',
   DELINQUENT: 'DELINQUENT',
@@ -44,7 +45,7 @@ export default function ActiveLoansView() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'PENDING'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'ACTIVE' | 'PENDING'>('ALL');
 
   useEffect(() => {
     // El contrato solo trae borrowerProfileId; el nombre sale de la lista de deudores.
@@ -89,6 +90,12 @@ export default function ActiveLoansView() {
 
   const getStatusBadge = (status: LoanItem['status']) => {
     switch (status) {
+      case 'DRAFT':
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f0efff] text-[#635bff] border border-[#d0ccff]">
+            Draft
+          </span>
+        );
       case 'ACTIVE':
         return (
           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e6fcf5] text-[#0ca678] border border-[#b2f2bb]">
@@ -243,6 +250,7 @@ export default function ActiveLoansView() {
               className="text-xs font-medium bg-white border border-[#e6ebf1] rounded-lg px-2.5 py-2 text-[#0a2540] focus:outline-none focus:ring-2 focus:ring-[#635bff]/20 focus:border-[#635bff] cursor-pointer"
             >
               <option value="ALL">All Status</option>
+              <option value="DRAFT">Draft</option>
               <option value="ACTIVE">Active</option>
               <option value="PENDING">Pending</option>
             </select>
