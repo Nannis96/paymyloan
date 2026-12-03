@@ -252,6 +252,12 @@ if (isLoading) {
           </Link>
         </div>
 
+        {contract.status === "PENDING_ACCEPTANCE" && (
+          <Link href={`/borrowerDashboard/contracts/${contract.id}/commitment`} className="mb-6 block rounded-xl border border-accent bg-accent-soft p-5 text-sm font-bold text-accent">
+            {t.commitmentLetter.title} &rarr;
+          </Link>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
           
           {/* Box Partes Involucradas */}

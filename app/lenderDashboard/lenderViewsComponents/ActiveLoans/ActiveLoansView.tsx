@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Search, ChevronRight } from 'lucide-react';
+import { api, toList } from '@/app/lib/apiFetch';
+import { API_ROUTES } from '@/app/lib/endpoints';
 
 export interface LoanItem {
   id: string;
@@ -14,109 +16,67 @@ export interface LoanItem {
   startDate: string;
   maturityDate: string;
   borrowerName: string;
-  status: 'ACTIVE' | 'PENDING' | 'DELINQUENT' | 'PAID_OFF' | 'CLOSED';
+  status: 'ACTIVE' | 'DELINQUENT' | 'PAID_OFF' | 'CLOSED';
 }
 
-interface ActiveLoansViewProps {
-  loans?: LoanItem[];
-  lang?: 'en' | 'es';
+// Solo desde ACTIVE: DRAFT y PENDING_ACCEPTANCE se gestionan en la seccion de contratos.
+const STATUS_MAP: Record<string, LoanItem['status']> = {
+  ACTIVE: 'ACTIVE',
+  DELINQUENT: 'DELINQUENT',
+  PAID_OFF: 'PAID_OFF',
+  CANCELLED: 'CLOSED',
+};
+const isPast = (loan: LoanItem) => loan.status === 'PAID_OFF' || loan.status === 'CLOSED';
+
+async function fetchAll(url: string) {
+  const all: any[] = [];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const data = await api<any>(`${url}?page=${page}&pageSize=100`);
+    all.push(...toList<any>(data));
+    totalPages = data?.totalPages || 1;
+  }
+  return all;
 }
 
-const DEFAULT_ACTIVE_LOANS: LoanItem[] = [
-  {
-    id: '1',
-    refNumber: 'PML-2026-000019',
-    propertyAddress: '355 Oak Hollow Ln',
-    cityState: 'Dallas, TX',
-    amount: 380000,
-    interestRate: 10.5,
-    startDate: '2026-01-15',
-    maturityDate: '2027-01-15',
-    borrowerName: 'Apex Capital Ventures',
-    status: 'ACTIVE',
-  },
-  {
-    id: '2',
-    refNumber: 'PML-2026-000013',
-    propertyAddress: '610 Lamar Blvd',
-    cityState: 'Austin, TX',
-    amount: 60000,
-    interestRate: 11.0,
-    startDate: '2026-02-01',
-    maturityDate: '2026-08-01',
-    borrowerName: 'Lone Star Rehab LLC',
-    status: 'ACTIVE',
-  },
-  {
-    id: '3',
-    refNumber: 'PML-2026-000010',
-    propertyAddress: '559 Oak Hollow Ln',
-    cityState: 'Dallas, TX',
-    amount: 180000,
-    interestRate: 9.75,
-    startDate: '2025-11-20',
-    maturityDate: '2026-11-20',
-    borrowerName: 'Metroplex Homes',
-    status: 'ACTIVE',
-  },
-  {
-    id: '4',
-    refNumber: 'PML-2026-000007',
-    propertyAddress: '508 Evergreen Terrace',
-    cityState: 'Austin, TX',
-    amount: 250000,
-    interestRate: 10.0,
-    startDate: '2025-10-05',
-    maturityDate: '2026-10-05',
-    borrowerName: 'Austin Flip Co.',
-    status: 'ACTIVE',
-  },
-  {
-    id: '5',
-    refNumber: 'PML-2026-000004',
-    propertyAddress: '457 Zilker Loop',
-    cityState: 'Dallas, TX',
-    amount: 220000,
-    interestRate: 10.25,
-    startDate: '2026-03-01',
-    maturityDate: '2027-03-01',
-    borrowerName: 'Zilker Holdings LLC',
-    status: 'PENDING',
-  },
-];
-
-const DEFAULT_PAST_LOANS: LoanItem[] = [
-  {
-    id: '6',
-    refNumber: 'PML-2025-000088',
-    propertyAddress: '1204 South Congress Ave',
-    cityState: 'Austin, TX',
-    amount: 310000,
-    interestRate: 9.5,
-    startDate: '2025-01-10',
-    maturityDate: '2025-12-10',
-    borrowerName: 'South Congress Revitalization',
-    status: 'PAID_OFF',
-  },
-  {
-    id: '7',
-    refNumber: 'PML-2025-000062',
-    propertyAddress: '8820 Preston Rd',
-    cityState: 'Dallas, TX',
-    amount: 450000,
-    interestRate: 10.0,
-    startDate: '2024-08-15',
-    maturityDate: '2025-08-15',
-    borrowerName: 'North Texas Equity Group',
-    status: 'PAID_OFF',
-  },
-];
-
-export default function ActiveLoansView({
-  loans = DEFAULT_ACTIVE_LOANS,
-}: ActiveLoansViewProps) {
+export default function ActiveLoansView() {
+  const [loans, setLoans] = useState<LoanItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'PENDING'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DELINQUENT'>('ALL');
+
+  useEffect(() => {
+    // El contrato solo trae borrowerProfileId; el nombre sale de la lista de deudores.
+    Promise.all([
+      fetchAll(API_ROUTES.contracts.base),
+      fetchAll(API_ROUTES.lenders.meBorrowers).catch(() => []),
+    ])
+      .then(([contracts, borrowers]) => {
+        const names = new Map(borrowers.map((b) => [b.id, b.user?.name]));
+        setLoans(
+          contracts
+            // activatedAt: descarta los cancelados antes de activarse.
+            .filter((c) => STATUS_MAP[c.status] && c.activatedAt)
+            .map((c) => {
+              const primary = c.borrowers?.find((b: any) => b.isPrimary);
+              return {
+                id: c.id,
+                refNumber: c.contractNumber,
+                propertyAddress: c.property?.addressLine1 || '',
+                cityState: [c.property?.city, c.property?.state].filter(Boolean).join(', '),
+                amount: Number(c.currentTerms?.principalAmount || 0),
+                interestRate: Number(c.currentTerms?.interestRate || 0),
+                startDate: c.loanStartDate || '',
+                maturityDate: c.currentTerms?.maturityDate || '',
+                borrowerName: names.get(primary?.borrowerProfileId) || '—',
+                status: STATUS_MAP[c.status],
+              };
+            })
+        );
+      })
+      .catch((e) => setError(e.message || 'Failed to load loans'))
+      .finally(() => setIsLoading(false));
+  }, []);
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
@@ -124,7 +84,7 @@ export default function ActiveLoansView({
   const formatDate = (dateStr: string) => {
     if (!dateStr) return '—';
     const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   };
 
   const getStatusBadge = (status: LoanItem['status']) => {
@@ -133,12 +93,6 @@ export default function ActiveLoansView({
         return (
           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e6fcf5] text-[#0ca678] border border-[#b2f2bb]">
             Active
-          </span>
-        );
-      case 'PENDING':
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fff8e1] text-[#b45309] border border-[#fcd34d]">
-            Pending
           </span>
         );
       case 'DELINQUENT':
@@ -166,6 +120,7 @@ export default function ActiveLoansView({
 
   const filteredActiveLoans = useMemo(() => {
     return loans.filter((loan) => {
+      if (isPast(loan)) return false;
       const matchesSearch =
         loan.propertyAddress.toLowerCase().includes(searchTerm.toLowerCase()) ||
         loan.cityState.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -249,6 +204,14 @@ export default function ActiveLoansView({
     );
   };
 
+  if (isLoading) {
+    return <div className="py-12 text-center text-sm text-[#aab7c4]">Loading loans...</div>;
+  }
+
+  if (error) {
+    return <div className="py-12 text-center text-sm text-[#e03131]">{error}</div>;
+  }
+
   return (
     <div className="max-w-7xl mx-auto space-y-8">
       {/* Encabezado y Barra de Filtros */}
@@ -275,7 +238,7 @@ export default function ActiveLoansView({
             >
               <option value="ALL">All Status</option>
               <option value="ACTIVE">Active</option>
-              <option value="PENDING">Pending</option>
+              <option value="DELINQUENT">Delinquent</option>
             </select>
           </div>
 
@@ -303,7 +266,7 @@ export default function ActiveLoansView({
             Completed, paid off, or closed loan records.
           </p>
         </div>
-        {renderLoansTable(DEFAULT_PAST_LOANS)}
+        {renderLoansTable(loans.filter(isPast))}
       </div>
     </div>
   );

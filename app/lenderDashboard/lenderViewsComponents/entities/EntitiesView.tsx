@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import EntityCreation from "./EntityCreation";
-import EntityDetailModal from "./EntityDetailModal";
+import EntityDetailModal, { EntityBadge, RejectionReason, type EntityWithVerification } from "./EntityDetailModal";
 import type { LenderCompany } from "@/app/types/api";
 
 export default function EntitiesView() {
@@ -13,8 +13,8 @@ export default function EntitiesView() {
   const isEs = lang === "es";
   const title = (t.dashboardLender.mimic as any).sidebar?.entities || "Entities";
 
-  const [companies, setCompanies] = useState<LenderCompany[]>([]);
-  const [selected, setSelected] = useState<LenderCompany | null>(null);
+  const [companies, setCompanies] = useState<EntityWithVerification[]>([]);
+  const [selected, setSelected] = useState<EntityWithVerification | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +27,16 @@ export default function EntitiesView() {
       const json = await res.json();
       
       if (json.success) {
-        setCompanies(json.data.lenderCompanies || []);
+        // ponytail: una peticion por entidad; si llegan a ser muchas, incluir el estado en GET /lenders/me
+        const list: LenderCompany[] = json.data.lenderCompanies || [];
+        setCompanies(await Promise.all(list.map(async (c) => {
+          const v = await apiFetch(API_ROUTES.lenders.meCompanyVerification(c.id)).then((r) => r.json()).catch(() => null);
+          return {
+            ...c,
+            verificationStatus: v?.success ? v.data?.status ?? "NONE" : undefined,
+            rejectionReason: v?.data?.rejectionReason,
+          };
+        })));
         setError(null);
       } else {
         throw new Error(json.error?.message || "Error al cargar las entidades");
@@ -76,9 +85,11 @@ export default function EntitiesView() {
                       EIN: {company.ein || "N/D"}
                     </div>
                   </div>
-                  <span className={`inline-block rounded-[10px] px-[10px] py-[3px] text-[10px] font-[700] uppercase ${company.status === 'ACTIVE' ? 'bg-[#e8f5e9] text-[#2e7d32]' : 'bg-[#f6f9fc] text-[#8898aa]'}`}>
-                    {company.status}
-                  </span>
+                  <EntityBadge company={company} isEs={isEs} />
+                </div>
+
+                <div className="mb-[12px] empty:hidden">
+                  <RejectionReason company={company} isEs={isEs} />
                 </div>
                 
                 <div className="grid grid-cols-2 gap-[10px] border-t border-[#f0f4f8] pt-[12px]">

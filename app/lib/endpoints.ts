@@ -69,6 +69,7 @@ export const API_ROUTES = {
     withdrawLoanRequest: (id: string) => `${BASE_URL}/api/borrowers/me/loan-requests/${id}/withdraw`,
     loanRequestTargets: (id: string) => `${BASE_URL}/api/borrowers/me/loan-requests/${id}/targets`,
     loanRequestQuotes: (id: string) => `${BASE_URL}/api/borrowers/me/loan-requests/${id}/quotes`,
+    negotiateQuote: (id: string, quoteId: string) => `${BASE_URL}/api/borrowers/me/loan-requests/${id}/quotes/${quoteId}/negotiate`,
     selectQuote: (id: string, quoteId: string) => `${BASE_URL}/api/borrowers/me/loan-requests/${id}/quotes/${quoteId}/select`,
   },
   documents: {

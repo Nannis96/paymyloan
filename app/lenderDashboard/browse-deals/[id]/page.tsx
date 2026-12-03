@@ -1,11 +1,13 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { Lock, ChevronLeft } from "lucide-react";
 
+import QuoteHistory, { type QuoteRound } from "@/app/components/ambos/QuoteHistory";
+import PropertyGallery from "@/app/components/ambos/PropertyGallery";
 import SubmitOfferModal from "@/app/lenderDashboard/lenderViewsComponents/browseDeals/SubmitOfferModal";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -16,7 +18,6 @@ export default function LenderDealDetailPage() {
 
 function LenderDealDetailContent() {
   const params = useParams();
-  const router = useRouter();
   const { t, lang } = useSite();
   const isEs = lang === "es";
   const m = t.marketplace.dealDetails;
@@ -29,14 +30,9 @@ function LenderDealDetailContent() {
 
   // Estado para el modal de oferta
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
-
-  // Mock de fotos (Aun no soportado en la API segun API_REFERENCE.md)
-  const photos = [
-    "https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=600&q=80",
-    "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=600&q=80",
-    "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=600&q=80"
-  ];
-  const [mainPhoto, setMainPhoto] = useState(photos[0]);
+  // Términos con los que se abre el modal al responder una oferta propia.
+  const [reply, setReply] = useState<any>(undefined);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Fetch del trato y la calificacion
   useEffect(() => {
@@ -72,11 +68,7 @@ function LenderDealDetailContent() {
       }
     }
     fetchDealData();
-  }, [params.id, t.marketplace.errorFetch, t.marketplace.errorNetwork]);
-
-  const handleCounterOffer = () => {
-    router.push(`/lenderDashboard/counter-offer?dealId=${params.id}`);
-  };
+  }, [params.id, reloadKey, t.marketplace.errorFetch, t.marketplace.errorNetwork]);
 
   const formatCurrency = (val: number | string) => {
     const num = Number(val) || 0;
@@ -110,6 +102,20 @@ function LenderDealDetailContent() {
   const isAddressHidden = !deal.property?.addressLine1;
   const displayAddress = deal.property?.addressLine1 || (isEs ? "Direccion oculta" : "Address shielded");
   const displayCityState = `${deal.property?.city || "Ciudad"}, ${deal.property?.state || "Estado"}`;
+
+  // El back solo devuelve las cotizaciones de las empresas de este Lender.
+  const myQuote = deal.quotes?.[0];
+  const rounds: QuoteRound[] = myQuote?.rounds || [];
+  const lastRound = rounds[rounds.length - 1];
+  const borrowerReplied = lastRound?.authorRole === "BORROWER";
+  const statusLabel = myQuote
+    ? t.dashboardLender.offersSent.status[myQuote.status as keyof typeof t.dashboardLender.offersSent.status] || myQuote.status
+    : "";
+
+  const openOffer = (terms?: Omit<QuoteRound, "id" | "authorRole" | "message" | "createdAt">) => {
+    setReply(terms && { ...terms, lenderCompanyId: myQuote.lenderCompanyId });
+    setIsOfferModalOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-bg p-4 sm:p-6 lg:p-10 font-sans">
@@ -145,33 +151,15 @@ function LenderDealDetailContent() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <div className="relative flex-1 overflow-hidden rounded-lg bg-surface-2 h-[240px] border border-rule">
-                  <img src={mainPhoto} alt="Property" className="h-full w-full object-cover" />
-                </div>
-                <div className="flex w-[80px] flex-col gap-1.5">
-                  {photos.map((src, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setMainPhoto(src)}
-                      className={`h-[62px] w-full overflow-hidden rounded-md border-2 transition-colors ${
-                        mainPhoto === src ? "border-accent" : "border-transparent"
-                      }`}
-                    >
-                      <img src={src} className="h-full w-full object-cover" alt="" />
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* key: al abrirse la dirección el mapa vuelve a la primera vista */}
+              <PropertyGallery key={displayAddress} loanRequestId={deal.id} property={deal.property || {}} isEs={isEs} />
             </div>
 
             {/* Borrower Profile */}
             <div className="rounded-[10px] border border-rule bg-surface overflow-hidden">
               <div className="flex items-center justify-between border-b border-rule px-[18px] py-3.5">
                 <div className="text-[13px] font-extrabold text-ink">{m.borrowerProfile}</div>
-                {isAddressHidden && (
-                  <div className="text-[10px] font-bold uppercase tracking-[0.5px] text-ink-3">{m.identityShielded}</div>
-                )}
+                <div className="text-[10px] font-bold uppercase tracking-[0.5px] text-ink-3">{m.identityShielded}</div>
               </div>
 
               <div className="flex items-center gap-3.5 border-b border-rule bg-surface-2 px-[18px] py-4">
@@ -179,19 +167,13 @@ function LenderDealDetailContent() {
                   <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-rule blur-[8px] select-none">
                     <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&q=80" alt="" className="h-full w-full object-cover" />
                   </div>
-                  {isAddressHidden && (
-                    <div className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-surface bg-accent">
-                      <Lock size={10} className="text-white" />
-                    </div>
-                  )}
+                  <div className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-surface bg-accent">
+                    <Lock size={10} className="text-white" />
+                  </div>
                 </div>
-                <div>
-                  <div className={`mb-0.5 text-sm font-extrabold text-ink ${isAddressHidden ? "blur-[5px] select-none" : ""}`}>
-                    {isAddressHidden ? "Hidden Name" : "Borrower Name"}
-                  </div>
-                  <div className={`mb-1.5 text-[11px] text-ink-3 ${isAddressHidden ? "blur-[4px] select-none" : ""}`}>
-                    {isAddressHidden ? "Hidden Entity LLC" : "Entity LLC"}
-                  </div>
+                <div aria-hidden="true">
+                  <div className="mb-0.5 text-sm font-extrabold text-ink blur-[5px] select-none">Hidden Name</div>
+                  <div className="mb-1.5 text-[11px] text-ink-3 blur-[4px] select-none">Hidden Entity LLC</div>
                 </div>
               </div>
 
@@ -254,7 +236,7 @@ function LenderDealDetailContent() {
 
           {/* RIGHT COLUMN (OFFER FORM) */}
           <div className="w-full lg:sticky lg:top-[90px] lg:w-[380px] shrink-0 rounded-xl border border-rule bg-surface p-6 shadow-sm">
-            <h2 className="mb-1 text-[18px] font-extrabold text-ink">{m.submitOffer}</h2>
+            <h2 className="mb-1 text-[18px] font-extrabold text-ink">{myQuote ? (isEs ? "Negociación" : "Negotiation") : m.submitOffer}</h2>
             <p className="mb-5 text-xs text-ink-3">{displayAddress}, {displayCityState}</p>
 
             <div className="mb-4 rounded-lg border border-rule bg-surface-2 p-4 text-sm text-ink-2">
@@ -272,14 +254,35 @@ function LenderDealDetailContent() {
               </div>
             </div>
 
-            <button onClick={() => setIsOfferModalOpen(true)} className="mb-2 w-full cursor-pointer rounded-md bg-accent py-3 text-[14px] font-bold text-white transition-colors hover:bg-blue-700 shadow-sm">
-              {m.btnSubmit}
-            </button>
-
-            {/* Contraoferta */}
-            <button onClick={handleCounterOffer} className="mb-4 w-full rounded-md border border-accent bg-accent-soft py-3 text-[14px] font-bold text-accent transition-colors hover:bg-[#e0deff]">
-              {t.uiComponents.dealCard.counterOffer || "Contraoferta"}
-            </button>
+            {!myQuote ? (
+              <button onClick={() => openOffer()} className="mb-2 w-full cursor-pointer rounded-md bg-accent py-3 text-[14px] font-bold text-white transition-colors hover:bg-blue-700 shadow-sm">
+                {m.btnSubmit}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-[12px] font-bold text-ink">
+                  <span>{isEs ? "Tu oferta" : "Your offer"} · {myQuote.lenderCompany?.companyName}</span>
+                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[10px] uppercase text-accent">{statusLabel}</span>
+                </div>
+                {borrowerReplied && myQuote.status === "SUBMITTED" && (
+                  <p className="m-0 text-[12px] font-semibold text-accent">
+                    {isEs ? "El prestatario quiere negociar. Estas son las condiciones que aceptaría." : "The borrower wants to negotiate. These are the terms they would accept."}
+                  </p>
+                )}
+                <QuoteHistory rounds={rounds} viewer="LENDER" isEs={isEs} />
+                {myQuote.status !== "SUBMITTED" ? (
+                  <p className="m-0 text-[12px] text-ink-3">
+                    {isEs ? "Esta oferta se cerró; no puedes enviar otra en esta solicitud." : "This offer is closed; you can't send another one on this request."}
+                  </p>
+                ) : (
+                  <>
+                    <button onClick={() => openOffer(borrowerReplied ? lastRound : myQuote)} className="w-full cursor-pointer rounded-md bg-accent py-3 text-[14px] font-bold text-white transition-colors hover:bg-blue-700">
+                      {isEs ? "Enviar contraoferta" : "Send counteroffer"}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
 
             <hr className="my-4 border-rule" />
             <p className="text-center text-[11px] leading-[1.6] text-ink-3">
@@ -293,6 +296,8 @@ function LenderDealDetailContent() {
         onClose={() => setIsOfferModalOpen(false)} 
         dealId={params.id as string} 
         requestedAmount={requested} 
+        initial={reply}
+        onSent={myQuote ? () => setReloadKey((k) => k + 1) : undefined}
       />
     </div>
   );

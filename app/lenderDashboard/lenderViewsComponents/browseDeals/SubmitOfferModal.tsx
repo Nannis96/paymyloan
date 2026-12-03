@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSite } from "@/app/components/layout/SiteShell";
+import { TERM_OPTIONS } from "@/app/components/ambos/QuoteHistory";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -10,9 +11,13 @@ interface SubmitOfferModalProps {
   onClose: () => void;
   dealId: string;
   requestedAmount: number;
+  /** En una contraoferta: empresa fija y términos precargados. */
+  initial?: { lenderCompanyId: string; principalAmount: number | string; interestRate: number | string; amortizationTermMonths: number };
+  /** Si no se pasa, tras enviar va a "Ofertas enviadas". */
+  onSent?: () => void;
 }
 
-export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmount }: SubmitOfferModalProps) {
+export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmount, initial, onSent }: SubmitOfferModalProps) {
   const router = useRouter();
   const { t, lang } = useSite();
   const isEs = lang === "es";
@@ -30,7 +35,12 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
 
   useEffect(() => {
     if (isOpen) {
-      setLoanRaw(requestedAmount ? requestedAmount.toString() : "");
+      const amount = Math.round(Number(initial?.principalAmount ?? requestedAmount));
+      setLoanRaw(amount ? amount.toString() : "");
+      setRateStr(initial ? String(Number(initial.interestRate)) : "");
+      setTermMonths(initial?.amortizationTermMonths ?? 12);
+      setOfferMessage("");
+      if (initial) setSelectedCompanyId(initial.lenderCompanyId);
       fetchCompanies();
     }
   }, [isOpen, requestedAmount]);
@@ -47,7 +57,7 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
         // Filtrar solo empresas activas
         const activeCompanies = json.data.lenderCompanies.filter((c: any) => c.status === "ACTIVE");
         setCompanies(activeCompanies);
-        if (activeCompanies.length === 1) {
+        if (!initial && activeCompanies.length === 1) {
           setSelectedCompanyId(activeCompanies[0].id);
         }
       }
@@ -91,7 +101,8 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
       const json = await res.json();
       if (json.success) {
         onClose();
-        router.push("/lenderDashboard/offers-sent");
+        if (onSent) onSent();
+        else router.push("/lenderDashboard/offers-sent");
       } else {
         alert(json.error?.message || (isEs ? "Error al enviar la oferta" : "Failed to submit offer"));
       }
@@ -113,7 +124,7 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm">
       <div className="w-full max-w-[500px] rounded-2xl bg-surface p-6 shadow-xl animate-in fade-in zoom-in-95 duration-200">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-ink">{m.submitOffer}</h3>
+          <h3 className="text-lg font-bold text-ink">{initial ? (isEs ? "Enviar contraoferta" : "Send counteroffer") : m.submitOffer}</h3>
           <button onClick={onClose} className="text-ink-3 hover:text-ink transition-colors cursor-pointer">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
@@ -135,7 +146,8 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
                 value={selectedCompanyId}
                 onChange={(e) => setSelectedCompanyId(e.target.value)}
                 required
-                className="w-full rounded-md border border-rule px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-accent bg-white cursor-pointer"
+                disabled={!!initial}
+                className="w-full rounded-md border border-rule px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-accent bg-white cursor-pointer disabled:cursor-default disabled:opacity-70"
               >
                 <option value="" disabled>{isEs ? "Selecciona una entidad" : "Select an entity"}</option>
                 {companies.map(c => (
@@ -167,11 +179,7 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
             <div>
               <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.5px] text-ink-2">{m.formTerm}</label>
               <select value={termMonths} onChange={(e) => setTermMonths(Number(e.target.value))} className="w-full rounded-md border border-rule px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-accent bg-white cursor-pointer">
-                <option value={6}>6 mo</option>
-                <option value={9}>9 mo</option>
-                <option value={12}>12 mo</option>
-                <option value={18}>18 mo</option>
-                <option value={24}>24 mo</option>
+                {TERM_OPTIONS.map((months) => <option key={months} value={months}>{months} mo</option>)}
               </select>
             </div>
           </div>
@@ -198,7 +206,7 @@ export default function SubmitOfferModal({ isOpen, onClose, dealId, requestedAmo
               {isEs ? "Cancelar" : "Cancel"}
             </button>
             <button type="submit" disabled={isSubmitting || companies.length === 0} className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer">
-              {isSubmitting ? (isEs ? "Enviando..." : "Submitting...") : m.btnSubmit}
+              {isSubmitting ? (isEs ? "Enviando..." : "Submitting...") : initial ? (isEs ? "Enviar contraoferta" : "Send counteroffer") : m.btnSubmit}
             </button>
           </div>
         </form>

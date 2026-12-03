@@ -38,12 +38,6 @@ export default function DealPopup({ deal, t }: { deal: any, t: any }) {
         >
           {t?.marketplace?.table?.action || "Ver Detalles"}
         </Link>
-        <Link 
-           href={`/lenderDashboard/counter-offer?dealId=${deal.id}`}
-          className="block w-full rounded border border-accent bg-accent-soft py-1.5 text-center text-xs font-bold text-accent transition-colors hover:bg-[#e0deff] no-underline"
-        >
-          {dc?.counterOffer || "Contraoferta"}
-        </Link>
       </div>
     </div>
   );

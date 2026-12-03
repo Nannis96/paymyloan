@@ -12,6 +12,8 @@ interface LoanQuote {
   principalAmount: number | string;
   interestRate: number | string;
   createdAt?: string;
+  amortizationTermMonths: number;
+  negotiationStartedAt?: string | null;
 }
 
 interface LoanRequestItem {
@@ -35,7 +37,7 @@ export default function OffersSentView() {
   useEffect(() => {
     async function fetchSentOffers() {
       try {
-        const res = await apiFetch(API_ROUTES.marketplace.loanRequests);
+        const res = await apiFetch(`${API_ROUTES.marketplace.loanRequests}?pageSize=100`);
         
         const json = await res.json();
         
@@ -121,13 +123,12 @@ export default function OffersSentView() {
                   </td>
                 </tr>
               ) : (
-                dealsWithOffers.map((deal) => {
-                  // Tomamos la primera cotizacion enviada a este trato para representarla en la fila
-                  const quote = deal.quotes![0];
+                // Una fila por cotizacion (un lender puede ofertar con varias empresas)
+                dealsWithOffers.flatMap((deal) => deal.quotes!.map((quote) => {
                   const statusInfo = getStatusDisplay(quote.status);
 
                   return (
-                    <tr key={deal.id} className="border-b border-[#f6f9fc] transition-colors hover:bg-[#fafbfd] last:border-none">
+                    <tr key={quote.id} className="border-b border-[#f6f9fc] transition-colors hover:bg-[#fafbfd] last:border-none">
                       <td className="p-[14px_20px]">
                         <div className="text-[13px] font-[700] text-[#0a2540]">
                           {deal.property?.addressLine1 || "Direccion oculta"}
@@ -140,7 +141,7 @@ export default function OffersSentView() {
                         {formatCurrency(quote.principalAmount)}
                       </td>
                       <td className="p-[14px_20px] text-[13px] font-[600] text-[#425466]">
-                        {quote.interestRate}%
+                        {Number(quote.interestRate)}% · {quote.amortizationTermMonths} {lang === "es" ? "meses" : "mo"}
                       </td>
                       <td className="p-[14px_20px] text-[12px] text-[#8898aa]">
                         {formatDate(quote.createdAt)}
@@ -149,6 +150,9 @@ export default function OffersSentView() {
                         <span className={`inline-block rounded-[10px] px-[10px] py-[3px] text-[10px] font-[700] uppercase tracking-wide ${statusInfo.colorClass}`}>
                           {statusInfo.label}
                         </span>
+                        {quote.status === "SUBMITTED" && quote.negotiationStartedAt && (
+                          <div className="mt-1 text-[11px] font-[700] text-[#635bff]">{lang === "es" ? "En negociación" : "Negotiating"}</div>
+                        )}
                       </td>
                       <td className="p-[14px_20px]">
                         <Link 
@@ -160,7 +164,7 @@ export default function OffersSentView() {
                       </td>
                     </tr>
                   );
-                })
+                }))
               )}
             </tbody>
           </table>

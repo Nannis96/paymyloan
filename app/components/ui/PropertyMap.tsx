@@ -90,6 +90,33 @@ export function loadMaps() {
   return window.__gmapsReady;
 }
 
+// Panorámica de Street View de un punto, orientada hacia él. Requiere loadMaps() antes.
+async function resolveStreetView(pos: Coords): Promise<PanoResult | null> {
+  // Radio estricto de 25m para evitar mostrar fachadas de otras propiedades.
+  const { StreetViewService } = await window.google!.maps.importLibrary("streetView");
+  return new StreetViewService()
+    .getPanorama({ location: pos, radius: 25, source: "outdoor" })
+    .then((r) => {
+      const loc = r.data.location;
+      if (!loc?.pano) return null;
+      const heading = loc.latLng
+        ? computeHeading({ lat: loc.latLng.lat(), lng: loc.latLng.lng() }, pos)
+        : undefined;
+      return { pano: loc.pano, heading };
+    }, () => null);
+}
+
+export const streetViewEmbedUrl = ({ pano, heading }: PanoResult) =>
+  `https://www.google.com/maps/embed/v1/streetview?key=${KEY}&pano=${pano}${heading !== undefined ? `&heading=${heading}` : ""}`;
+
+export async function findStreetView(address: string): Promise<PanoResult | null> {
+  await loadMaps();
+  const { Geocoder } = await window.google!.maps.importLibrary("geocoding");
+  const { results } = await new Geocoder().geocode({ address });
+  const l = results[0]?.geometry.location;
+  return l ? resolveStreetView({ lat: l.lat(), lng: l.lng() }) : null;
+}
+
 // Street View via Maps Embed API. Solo se dispara cuando cambia `trigger` (botón "View")
 // o cuando el usuario confirma nuevas coordenadas con "Adjust Pin".
 export default function PropertyMap({
@@ -124,21 +151,6 @@ export default function PropertyMap({
   const q = address.trim();
   const enabled = !!KEY && trigger > 0 && q.length >= 10;
   const reqKey = `${trigger}:${q}`;
-
-  const resolveStreetView = async (pos: Coords): Promise<PanoResult | null> => {
-    // Radio estricto de 25m para evitar mostrar fachadas de otras propiedades.
-    const { StreetViewService } = await window.google!.maps.importLibrary("streetView");
-    return new StreetViewService()
-      .getPanorama({ location: pos, radius: 25, source: "outdoor" })
-      .then((r) => {
-        const loc = r.data.location;
-        if (!loc?.pano) return null;
-        const heading = loc.latLng
-          ? computeHeading({ lat: loc.latLng.lat(), lng: loc.latLng.lng() }, pos)
-          : undefined;
-        return { pano: loc.pano, heading };
-      }, () => null);
-  };
 
   useEffect(() => {
     if (!enabled) return;
@@ -299,7 +311,7 @@ export default function PropertyMap({
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
           allow={isMobile ? "accelerometer; gyroscope" : undefined}
-          src={`https://www.google.com/maps/embed/v1/streetview?key=${KEY}&pano=${res!.sv!.pano}${res!.sv!.heading !== undefined ? `&heading=${res!.sv!.heading}` : ""}`}
+          src={streetViewEmbedUrl(res!.sv!)}
           className="h-64 w-full rounded-md border border-rule"
         />
       )}

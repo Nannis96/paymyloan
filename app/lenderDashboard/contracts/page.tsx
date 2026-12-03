@@ -1,7 +1,7 @@
 "use client";
 
 import { API_ROUTES } from "@/app/lib/endpoints";
-import { apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
+import { api, toList } from "@/app/lib/apiFetch";
 import Link from "next/link";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { useEffect, useState } from "react";
@@ -51,23 +51,12 @@ function ContractsContent() {
     async function fetchContracts() {
       try {
 
-        const response = await apiFetch(API_ROUTES.contracts.base);
-
-        if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            cerrarSesion();
-            return;
-          }
-          throw new Error(`HTTP ${response.status}: ${c.errorFetch}`);
-        }
-
-        const json = await response.json();
-
-        if (json.success) {
-          setContracts(json.data.items || []);
-        } else {
-          throw new Error(json.error?.message || c.errorFetch);
-        }
+        // Solo los pendientes: desde ACTIVE se ven en Active Loans.
+        // ponytail: 100 por estado; paginar si un lender acumula más pendientes.
+        const pages = await Promise.all(
+          ["DRAFT", "PENDING_ACCEPTANCE"].map((status) => api<any>(`${API_ROUTES.contracts.base}?status=${status}&pageSize=100`)),
+        );
+        setContracts(pages.flatMap((page) => toList<ContractItem>(page)));
       } catch (err) {
         setError(err instanceof Error ? err.message : c.errorNetwork);
       } finally {

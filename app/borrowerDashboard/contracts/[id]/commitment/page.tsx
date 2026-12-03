@@ -23,9 +23,13 @@ interface ContractData {
   id: string;
   contractNumber: string;
   currentTermsId: string | null;
+  loanStartDate: string | null;
   currentTerms: {
     id: string;
     principalAmount: number | string;
+    firstPaymentDate: string;
+    paymentDueDay: number;
+    calculatedMonthlyPayment: number | string | null;
     feeItems: FeeItem[];
   } | null;
 }
@@ -34,7 +38,7 @@ function CommitmentLetterContent() {
   const params = useParams();
   const contractId = params?.id as string;
   const router = useRouter();
-  const { t } = useSite();
+  const { t, lang } = useSite();
   const cl = t.commitmentLetter;
   const cd = t.contractDetail;
 
@@ -136,6 +140,9 @@ function CommitmentLetterContent() {
     });
   };
 
+  const formatDate = (value?: string | null) =>
+    value ? new Date(value).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { dateStyle: "medium", timeZone: "UTC" }) : "N/D";
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-bg p-6 lg:p-14 flex items-center justify-center">
@@ -151,7 +158,7 @@ function CommitmentLetterContent() {
     <div className="min-h-screen bg-bg p-6 lg:p-14">
       <div className="mx-auto max-w-[800px]">
         <Link
-          href={`/lenderDashboard/contracts/${contractId || ''}`}
+          href={`/borrowerDashboard/contracts/${contractId || ''}`}
           className="mb-8 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-ink-3 transition-colors hover:text-accent"
         >
           <span>&larr;</span> {cd.back}
@@ -166,6 +173,15 @@ function CommitmentLetterContent() {
             <div className="mb-6 rounded-lg border border-red-900/50 bg-red-900/20 px-4 py-3 text-sm text-red-500 text-center">
               {error}
             </div>
+          )}
+
+          {contract?.currentTerms && (
+            <dl className="mb-8 grid grid-cols-1 gap-4 rounded-xl border border-rule p-5 text-sm sm:grid-cols-2">
+              <div><dt className="text-ink-3">{cd.labels.rent}</dt><dd className="font-bold text-accent">{contract.currentTerms.calculatedMonthlyPayment ? formatCurrency(contract.currentTerms.calculatedMonthlyPayment) : "N/D"}</dd></div>
+              <div><dt className="text-ink-3">{lang === "es" ? "Inicio (desembolso)" : "Start (disbursement)"}</dt><dd className="font-bold text-ink">{formatDate(contract.loanStartDate)}</dd></div>
+              <div><dt className="text-ink-3">{lang === "es" ? "Primer pago" : "First payment"}</dt><dd className="font-bold text-ink">{formatDate(contract.currentTerms.firstPaymentDate)}</dd></div>
+              <div><dt className="text-ink-3">{lang === "es" ? "Día de pago" : "Payment day"}</dt><dd className="font-bold text-ink">{contract.currentTerms.paymentDueDay}</dd></div>
+            </dl>
           )}
 
           <section className="mb-10">
