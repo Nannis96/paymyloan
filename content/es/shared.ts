@@ -329,4 +329,43 @@ export const shared = {
     switchToLender: "Cambiar a panel de Prestamista",
     switchToBorrower: "Cambiar a panel de Prestatario",
   },
+
+  addRole: {
+    title: "Agregar otro rol",
+    toBorrower: {
+      cardText: "¿También necesitas financiamiento? Agrega un perfil de Prestatario a esta misma cuenta. Tus datos de prestamista no cambian.",
+      button: "Agregar rol de Prestatario",
+      modalTitle: "Agregar rol de Prestatario",
+      modalDesc: "Ingresa tu dirección para crear tu perfil de Prestatario.",
+      success: "¡Listo! Tu cuenta ahora también tiene el rol de Prestatario. Usa el selector de panel de la barra superior para abrir tu panel de Prestatario cuando quieras.",
+    },
+    toLender: {
+      cardText: "¿También quieres prestar? Agrega un perfil de Prestamista a esta misma cuenta con tu primera empresa. Tus datos de prestatario no cambian.",
+      button: "Agregar rol de Prestamista",
+      modalTitle: "Agregar rol de Prestamista",
+      modalDesc: "Ingresa los datos de tu primera empresa prestamista.",
+      success: "¡Listo! Tu cuenta ahora también tiene el rol de Prestamista. Usa el selector de panel de la barra superior para abrir tu panel de Prestamista. Para operar como prestamista necesitarás activar la verificación en dos pasos (2FA) en Configuración → Seguridad de ese panel.",
+    },
+    fields: { companyName: "Nombre de la empresa", ein: "EIN", contactPhone: "Teléfono de contacto", addressLine1: "Dirección", addressLine2: "Dirección (línea 2)", city: "Ciudad", state: "Estado", postalCode: "Código postal" },
+    optional: "opcional",
+    errors: {
+      required: "Campo obligatorio.",
+      ein: "Formato XX-XXXXXXX.",
+      state: "2 letras, p. ej. TX.",
+      phone: "Exactamente 10 dígitos.",
+      einTaken: "Este EIN ya lo usa otra empresa.",
+      generic: "No se pudo agregar el rol. Inténtalo de nuevo.",
+    },
+    twoFactor: {
+      title: "Se requiere verificación en dos pasos",
+      text: "Para agregar el rol de Prestatario, tu cuenta de prestamista debe tener 2FA activo. Actívalo ahora y lo reintentaremos automáticamente.",
+      button: "Activar 2FA",
+    },
+    submit: "Agregar rol",
+    submitting: "Agregando...",
+    cancel: "Cancelar",
+    close: "Cerrar",
+  },
+
+  profileEdit: { cancel: "Cancelar", save: "Guardar", currentPassword: "Contraseña actual" },
 };

@@ -331,4 +331,43 @@ export const shared: typeof Es = {
     switchToLender: "Switch to Lender dashboard",
     switchToBorrower: "Switch to Borrower dashboard",
   },
+
+  addRole: {
+    title: "Add another role",
+    toBorrower: {
+      cardText: "Also need financing? Add a Borrower profile to this same account. Your lender data is not affected.",
+      button: "Add Borrower role",
+      modalTitle: "Add Borrower role",
+      modalDesc: "Enter your address to create your Borrower profile.",
+      success: "Done! Your account now also has the Borrower role. Use the panel switcher at the top to open your Borrower dashboard whenever you want.",
+    },
+    toLender: {
+      cardText: "Also want to lend? Add a Lender profile to this same account with your first company. Your borrower data is not affected.",
+      button: "Add Lender role",
+      modalTitle: "Add Lender role",
+      modalDesc: "Enter the details of your first lending company.",
+      success: "Done! Your account now also has the Lender role. Use the panel switcher at the top to open your Lender dashboard. To operate as a lender you will need to enable two-factor authentication (2FA) in that dashboard's Settings → Security.",
+    },
+    fields: { companyName: "Company name", ein: "EIN", contactPhone: "Contact phone", addressLine1: "Address", addressLine2: "Address (line 2)", city: "City", state: "State", postalCode: "ZIP code" },
+    optional: "optional",
+    errors: {
+      required: "Required field.",
+      ein: "Format XX-XXXXXXX.",
+      state: "2 letters, e.g. TX.",
+      phone: "Exactly 10 digits.",
+      einTaken: "This EIN is already used by another company.",
+      generic: "The role could not be added. Please try again.",
+    },
+    twoFactor: {
+      title: "Two-factor authentication required",
+      text: "To add the Borrower role, your lender account must have 2FA enabled. Enable it now and we will retry automatically.",
+      button: "Enable 2FA",
+    },
+    submit: "Add role",
+    submitting: "Adding...",
+    cancel: "Cancel",
+    close: "Close",
+  },
+
+  profileEdit: { cancel: "Cancel", save: "Save", currentPassword: "Current password" },
 };

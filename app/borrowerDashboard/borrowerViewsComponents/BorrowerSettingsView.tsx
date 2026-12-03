@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSite } from "@/app/components/layout/SiteShell";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import { useProfileEdit } from "@/app/components/dashboards/settings/useProfileEdit";
+import AddRoleCard from "@/app/components/ambos/AddRoleCard";
 import { api } from "@/app/lib/apiFetch";
 import type { SubscriptionView } from "@/app/types/api";
 import Link from "next/link";
@@ -94,9 +95,9 @@ export default function BorrowerSettingsView() {
             {pe.error && <div className="text-[12px] text-[#dc2626]">{pe.error}</div>}
           </div>
           <div className="flex gap-[8px]">
-            {pe.editing && <button onClick={pe.cancel} className="cursor-pointer rounded-[6px] border border-rule-strong bg-surface px-[14px] py-[6px] font-sans text-[12px] font-[600] text-ink-2 hover:border-ink-3 transition-colors">Cancel</button>}
+            {pe.editing && <button onClick={pe.cancel} className="cursor-pointer rounded-[6px] border border-rule-strong bg-surface px-[14px] py-[6px] font-sans text-[12px] font-[600] text-ink-2 hover:border-ink-3 transition-colors">{t.profileEdit.cancel}</button>}
             <button onClick={pe.editing ? pe.save : pe.start} disabled={pe.saving} className="cursor-pointer rounded-[6px] border border-rule-strong bg-surface px-[14px] py-[6px] font-sans text-[12px] font-[600] text-ink-2 hover:border-ink-3 transition-colors">
-              {pe.editing ? (pe.saving ? "…" : "Save") : s.profile.edit}
+              {pe.editing ? (pe.saving ? "…" : t.profileEdit.save) : s.profile.edit}
             </button>
           </div>
         </div>
@@ -118,11 +119,13 @@ export default function BorrowerSettingsView() {
         </div>
         {pe.needsCurrent && (
           <div className="flex items-center justify-between border-t border-rule p-[14px_22px]">
-            <div className="text-[13px] font-[500] text-ink">Current password</div>
+            <div className="text-[13px] font-[500] text-ink">{t.profileEdit.currentPassword}</div>
             <input type="password" placeholder="Required for email/password" value={pe.form.currentPassword} onChange={(e) => pe.setForm({ ...pe.form, currentPassword: e.target.value })} className="w-[220px] rounded-[6px] border border-[#e6ebf1] px-[8px] py-[4px] text-[13px]" />
           </div>
         )}
       </div>
+
+      <AddRoleCard />
 
       {/* Verification */}
       <div className="mb-[16px] overflow-hidden rounded-[10px] border border-rule bg-surface">
