@@ -148,6 +148,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <span className="ml-auto rounded-[10px] bg-[#635bff] px-[7px] py-[1px] text-[10px] font-[700] text-white">{browseCount}</span>
             )}
           </Link>
+          <Link href="/lenderDashboard/contracts" className={`${navItemBase} ${pathname.includes("/lenderDashboard/contracts") ? navItemActive : ""}`}>
+            {lang === "es" ? "Contratos" : "Contracts"}
+          </Link>
           <Link href="/lenderDashboard/active-loans" className={`${navItemBase} ${pathname.includes("active-loans") ? navItemActive : ""}`}>
             {sb.active}
           </Link>

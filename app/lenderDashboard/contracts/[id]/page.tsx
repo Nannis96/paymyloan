@@ -1,12 +1,13 @@
 "use client";
 
 import { API_ROUTES } from "@/app/lib/endpoints";
-import { apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
+import { api, apiFetch, cerrarSesion } from "@/app/lib/apiFetch";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import { useSite } from "@/app/components/layout/SiteShell";
 import DocumentVault from "@/app/components/ambos/DocumentVault";
+import ContractDates from "./ContractDates";
 
 
 // Interfaces basadas en la respuesta del backend
@@ -14,6 +15,7 @@ interface ContractData {
   id: string;
   contractNumber: string;
   status: string;
+  loanStartDate: string | null;
   property: {
     addressLine1: string;
     city: string;
@@ -26,7 +28,12 @@ interface ContractData {
     structure: string;
     calculatedMonthlyPayment: number | string | null;
     maturityDate?: string;
+    firstPaymentDate: string;
+    status: string;
   };
+  lenderCompany?: { companyName: string };
+  borrowers?: { isPrimary: boolean; borrowerProfile?: { user?: { name: string } } }[];
+  loanRequest?: { requestedClosingDate: string } | null;
 }
 
 interface PaymentData {
@@ -57,6 +64,8 @@ function ContractDetailContent() {
   const itemsPerPage = 10;
 
   // Modal Cancelacion
+  const [reload, setReload] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [isCanceling, setIsCanceling] = useState(false);
@@ -105,7 +114,7 @@ function ContractDetailContent() {
     }
 
     fetchContractDetails();
-  }, [contractId, cd.errorAuth, cd.errorFetch, cd.errorNetwork]);
+  }, [contractId, reload, cd.errorAuth, cd.errorFetch, cd.errorNetwork]);
 
   // Formateadores
   const formatCurrency = (amount: number | string | null | undefined) => {
@@ -134,6 +143,27 @@ function ContractDetailContent() {
       case 'late': return 'text-red-600 font-black flex items-center gap-1 bg-red-100 px-2 py-0.5 rounded';
       case 'partially_paid': return 'text-blue-500';
       default: return 'text-ink';
+    }
+  };
+
+  const isPendingContract = ["DRAFT", "PENDING_ACCEPTANCE"].includes(contract?.status || "");
+  const wasRejected = contract?.status === "DRAFT" && contract.currentTerms?.status === "REJECTED";
+
+  // Tras un rechazo: versión nueva (DRAFT) con las mismas condiciones, para ajustar fechas y reenviar.
+  const handleResend = async () => {
+    const terms = contract?.currentTerms;
+    if (!terms) return;
+    setIsResending(true);
+    const keys = ["structure", "principalAmount", "interestRate", "dayCountConvention", "amortizationTermMonths", "firstPaymentDate", "paymentDueDay", "maturityDate", "lateFeeType", "lateFeeAmount", "gracePeriodDays", "prePayPenaltyType", "prePayPenaltyAmount", "allowPrepayment"];
+    // Los opcionales sin valor se omiten: la API no acepta null.
+    const body = Object.fromEntries(Object.entries(terms).filter(([key, value]) => keys.includes(key) && value !== null));
+    try {
+      await api(API_ROUTES.contracts.terms(contractId), { method: "POST", body: JSON.stringify(body) });
+      setReload((n) => n + 1);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Error");
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -296,13 +326,22 @@ function ContractDetailContent() {
             <p className="mt-[4px] text-[14px] text-ink-3">{cd.subtitle}</p>
           </div>
           <div className="flex flex-wrap gap-3">
+            {!wasRejected && (
             <Link href={`/lenderDashboard/contracts/${contract.id}/issue-commitment`} className="inline-flex items-center justify-center rounded-lg border border-accent bg-accent-soft px-4 py-2 text-sm font-bold text-accent transition-colors hover:opacity-80">
               {t.issueCommitment.title}
             </Link>
+            )}
+            {wasRejected && (
+              <button onClick={handleResend} disabled={isResending} className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50">
+                {lang === "es" ? "Reenviar al borrower" : "Resend to borrower"}
+              </button>
+            )}
             {/* Este boton lleva a la vista del PDF */}
             <Link href={`/lenderDashboard/contracts/${contract.id}/commitment-doc`} className="inline-flex items-center justify-center rounded-lg border border-accent bg-accent-soft px-4 py-2 text-sm font-bold text-accent transition-colors hover:opacity-80">
               {t.commitmentLetter.title}
             </Link>
+            {!isPendingContract && (
+              <>
             <Link href={`/lenderDashboard/contracts/${contract.id}/payoff`} className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-ink transition-opacity hover:opacity-90">
               {t.dashboardBorrower.actions.payoff}
             </Link>
@@ -318,6 +357,8 @@ function ContractDetailContent() {
             >
               {t.dashboardBorrower.actions.resolveLate}
             </Link>
+              </>
+            )}
             
             {["ACTIVE", "PENDING_ACCEPTANCE", "DELINQUENT"].includes(contract.status) && (
               <button 
@@ -330,22 +371,43 @@ function ContractDetailContent() {
           </div>
         </header>
 
-        <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl border p-5 md:flex-row md:items-center transition-colors border-amber/30 bg-amber-soft">
-          <div>
-            <h3 className="text-[15px] font-bold text-amber">
-              {t.extensionRequest.maturityBanner.title.replace("{date}", formatDate(contract?.currentTerms?.maturityDate || ""))}
-            </h3>
-            <p className="mt-1 text-[13px] text-ink-2">
-              {t.extensionRequest.maturityBanner.sub}
-            </p>
+        {wasRejected && (
+          <p className="mb-6 rounded-xl border border-crit bg-crit-soft p-4 text-sm font-bold text-crit">
+            {lang === "es" ? "El borrower rechazó el contrato. Pulsa «Reenviar al borrower» para preparar una versión nueva, revisa las fechas y envíala a firma." : "The borrower rejected the contract. Click “Resend to borrower” to prepare a new version, check the dates and send it to sign."}
+          </p>
+        )}
+
+        {!isPendingContract && (
+          <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl border p-5 md:flex-row md:items-center transition-colors border-amber/30 bg-amber-soft">
+            <div>
+              <h3 className="text-[15px] font-bold text-amber">
+                {t.extensionRequest.maturityBanner.title.replace("{date}", formatDate(contract?.currentTerms?.maturityDate || ""))}
+              </h3>
+              <p className="mt-1 text-[13px] text-ink-2">
+                {t.extensionRequest.maturityBanner.sub}
+              </p>
+            </div>
+            <Link
+              href={`/lenderDashboard/contracts/${contract.id}/extension-request`}
+              className="shrink-0 whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-bold shadow-sm transition-all bg-amber text-white hover:opacity-90"
+            >
+              {t.dashboardBorrower.actions.extensionRequest}
+            </Link>
           </div>
-          <Link
-            href={`/lenderDashboard/contracts/${contract.id}/extension-request`}
-            className="shrink-0 whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-bold shadow-sm transition-all bg-amber text-white hover:opacity-90"
-          >
-            {t.dashboardBorrower.actions.extensionRequest}
-          </Link>
-        </div>
+        )}
+
+        {["DRAFT", "PENDING_ACCEPTANCE"].includes(contract.status) && contract.currentTerms && (
+          <ContractDates
+            contractId={contract.id}
+            editable={contract.status === "DRAFT" && contract.currentTerms.status === "DRAFT"}
+            // Sin fecha guardada se propone el cierre que pidió el borrower.
+            loanStartDate={contract.loanStartDate}
+            suggestedStartDate={contract.loanRequest?.requestedClosingDate ?? null}
+            firstPaymentDate={contract.currentTerms.firstPaymentDate}
+            lang={lang}
+            onSaved={() => setReload((n) => n + 1)}
+          />
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
           {/* Box Partes Involucradas */}
@@ -354,11 +416,11 @@ function ContractDetailContent() {
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between border-b border-rule pb-2">
                 <span className="text-ink-3">{cd.labels.lender}</span>
-                <span className="font-bold text-ink">{cd.lenderFallback}</span>
+                <span className="font-bold text-ink">{contract.lenderCompany?.companyName || cd.lenderFallback}</span>
               </div>
               <div className="flex justify-between pt-1">
                 <span className="text-ink-3">{cd.labels.borrower}</span>
-                <span className="font-bold text-ink">{cd.borrowerFallback}</span>
+                <span className="font-bold text-ink">{contract.borrowers?.find(b => b.isPrimary)?.borrowerProfile?.user?.name || cd.borrowerFallback}</span>
               </div>
             </div>
           </div>

@@ -77,7 +77,7 @@ export function LoanApprovedTable({ data }: { data: any[] }) {
                   </td>
                   <td className="px-4 py-3 text-sm">{la.lenderCompany?.companyName || d.lenderFallback}</td>
                   <td className="px-4 py-3">
-                    <Link href={`/contracts/${la.id}/commitment`} className="inline-flex rounded-[4px] border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 hover:underline">
+                    <Link href={`/borrowerDashboard/contracts/${la.id}/commitment`} className="inline-flex rounded-[4px] border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 hover:underline">
                       {d.reviewCommitment} &rarr;
                     </Link>
                   </td>
