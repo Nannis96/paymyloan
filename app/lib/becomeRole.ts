@@ -56,16 +56,16 @@ export type BecomeFailure =
   | { kind: "needs2fa" }
   | { kind: "already" } // el perfil ya existia: se trata como exito tras refrescar /auth/me
   | { kind: "einTaken" }
-  | { kind: "error"; message: string | null };
+  | { kind: "error" }; // el texto lo pone la UI desde t.apiErrors (nunca el mensaje crudo del back)
 
 export function classifyBecomeError(err: unknown): BecomeFailure {
   if (err instanceof ApiError) {
     if (err.code === "TWO_FACTOR_REQUIRED") return { kind: "needs2fa" };
     if (err.code === "BORROWER_PROFILE_ALREADY_EXISTS" || err.code === "LENDER_PROFILE_ALREADY_EXISTS") return { kind: "already" };
     if (err.code === "EIN_TAKEN") return { kind: "einTaken" };
-    return { kind: "error", message: err.message || null };
+    return { kind: "error" };
   }
-  return { kind: "error", message: null };
+  return { kind: "error" };
 }
 
 // POST become-borrower / become-lender. El back devuelve un accessToken nuevo con los roles

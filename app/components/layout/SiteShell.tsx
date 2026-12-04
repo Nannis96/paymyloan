@@ -42,6 +42,8 @@ import ProfilesDirectory from "../landing/ProfilesDirectory";
 import Marketplace from "../landing/Marketplace";
 import PmlCta from "../landing/PmlCta";
 import WhyPml from "../landing/WhyPml";
+import { Toaster } from "../ambos/Toast";
+import { setLiveCopy } from "@/app/lib/liveCopy";
 
 type Theme = "light" | "dark";
 type AppMode = "general" | "lender" | "borrower" | "why-pml";
@@ -90,6 +92,8 @@ export default function SiteShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  // Hay paginas con <SiteShell> dentro del <SiteShell> del layout: solo el de afuera pinta los avisos.
+  const isNested = useContext(SiteContext) !== null;
 
   const temaGuardado = useSyncExternalStore(suscribir, leerTema, sinValor);
   const idiomaGuardado = useSyncExternalStore(suscribir, leerIdioma, sinValor);
@@ -148,6 +152,8 @@ export default function SiteShell({
 
   const base: Copy = lang === "es" && es ? es : en;
   const t = useMemo<Copy>(() => JSON.parse(JSON.stringify(base).replaceAll("{subPrice}", subPrice).replaceAll("{verifyFee}", verifyFee)), [base, subPrice, verifyFee]);
+  // Diccionario vigente para mensajes que se arman en efectos/callbacks (ver app/lib/liveCopy.ts).
+  setLiveCopy(t);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -273,6 +279,7 @@ export default function SiteShell({
         )}
       </main>
       {!isMinimal && (children ? <SiteFooter /> : <PmlFooter />)}
+      {!isNested && <Toaster />}
     </SiteContext.Provider>
   );
 }

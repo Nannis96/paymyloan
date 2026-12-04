@@ -192,7 +192,7 @@ export const borrower = {
     mapPrompt: "Escribe la dirección completa y presiona \"Ver fachada\" para ver la fachada.",
     mapSearching: "Buscando dirección…",
     mapNoFacade: "No hay información de la fachada para esta dirección.",
-    mapUnavailable: "Street View no disponible:",
+    mapUnavailable: "Street View no está disponible para esta dirección.",
     mapAdjustHint: "Arrastra el pin o haz clic en la ubicación exacta de la propiedad.",
     mapCancel: "Cancelar",
     mapConfirm: "Confirmar ubicación",

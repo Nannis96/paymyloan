@@ -2,7 +2,11 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useState } from "react";
 import { useSite } from "@/app/components/layout/SiteShell";
+import { FieldError, INPUT_ERROR_CLASS } from "@/app/components/ambos/FormFeedback";
+import { notify } from "@/app/components/ambos/Toast";
+import { rules, validate, validationMessage, hasErrors, type ValidationError } from "@/app/lib/validation";
 
 interface AddAccountModalProps {
   onClose: () => void;
@@ -11,10 +15,18 @@ interface AddAccountModalProps {
 export default function AddAccountModal({ onClose }: AddAccountModalProps) {
   const { t } = useSite();
   const mp = t.managePayments;
+  const [routing, setRouting] = useState("");
+  const [account, setAccount] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"routing" | "account", ValidationError>>>({});
+  const fieldMsg = (k: "routing" | "account") => validationMessage(t.validation, fieldErrors[k]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Mock: Cuenta vinculada a la entidad exitosamente.");
+    const errs = validate({ routing, account }, { routing: [rules.required], account: [rules.required] });
+    setFieldErrors(errs);
+    if (hasErrors(errs)) return;
+    // Mock: todavia no hay endpoint.
+    notify("success", t.forms.bankAccount.linked);
     onClose();
   };
 
@@ -37,7 +49,7 @@ export default function AddAccountModal({ onClose }: AddAccountModalProps) {
             {mp.addAccountModal?.subtitle}
           </p>
           
-          <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+          <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
             <div>
               <label className="mb-2 block text-[11px] font-bold uppercase tracking-widest text-ink-3">
                 {mp.addAccountModal?.selectEntity}
@@ -59,13 +71,15 @@ export default function AddAccountModal({ onClose }: AddAccountModalProps) {
                 <label className="mb-2 block text-[11px] font-bold uppercase tracking-widest text-ink-3">
                   {mp.addAccountModal?.routingLabel}
                 </label>
-                <input type="text" placeholder="000000000" className="w-full rounded-lg border border-rule bg-surface-2 px-4 py-3 text-[14px] font-mono text-ink outline-none transition-colors focus:border-accent" required />
+                <input type="text" placeholder="000000000" value={routing} onChange={(e) => { setRouting(e.target.value); setFieldErrors((f) => ({ ...f, routing: undefined })); }} aria-invalid={fieldErrors.routing ? true : undefined} className={`w-full rounded-lg border border-rule bg-surface-2 px-4 py-3 text-[14px] font-mono text-ink outline-none transition-colors focus:border-accent ${fieldErrors.routing ? INPUT_ERROR_CLASS : ""}`} />
+                <FieldError message={fieldMsg("routing")} />
               </div>
               <div>
                 <label className="mb-2 block text-[11px] font-bold uppercase tracking-widest text-ink-3">
                   {mp.addAccountModal?.accountLabel}
                 </label>
-                <input type="text" placeholder="0000000000" className="w-full rounded-lg border border-rule bg-surface-2 px-4 py-3 text-[14px] font-mono text-ink outline-none transition-colors focus:border-accent" required />
+                <input type="text" placeholder="0000000000" value={account} onChange={(e) => { setAccount(e.target.value); setFieldErrors((f) => ({ ...f, account: undefined })); }} aria-invalid={fieldErrors.account ? true : undefined} className={`w-full rounded-lg border border-rule bg-surface-2 px-4 py-3 text-[14px] font-mono text-ink outline-none transition-colors focus:border-accent ${fieldErrors.account ? INPUT_ERROR_CLASS : ""}`} />
+                <FieldError message={fieldMsg("account")} />
               </div>
             </div>
 

@@ -194,7 +194,7 @@ export const borrower: typeof Es = {
     mapPrompt: "Enter the full address and press \"View\" to see the facade.",
     mapSearching: "Searching address…",
     mapNoFacade: "No street view available for this exact address.",
-    mapUnavailable: "Street View unavailable:",
+    mapUnavailable: "Street View isn't available for this address.",
     mapAdjustHint: "Drag the pin or click on the exact property location.",
     mapCancel: "Cancel",
     mapConfirm: "Confirm Location",

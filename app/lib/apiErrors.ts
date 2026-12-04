@@ -67,7 +67,25 @@ export function apiErrorMessage(
   overrides: Partial<Record<ApiErrorKey, string>> = {},
 ) {
   const key = apiErrorKey(err);
-  return overrides[key] ?? dict[key] ?? dict.generic;
+  if (overrides[key]) return overrides[key];
+  // Sin codigo conocido: el texto propio de la pantalla (ya del diccionario) gana al generico.
+  if (key === "generic" && err instanceof ScreenApiError && err.fallback) return err.fallback;
+  return dict[key] ?? dict.generic;
+}
+
+// ApiError con el texto de respaldo de la pantalla (ya traducido). El `message` sigue siendo el del back,
+// solo para depurar: nunca se muestra.
+export class ScreenApiError extends ApiError {
+  constructor(status: number, code: string, message: string, public fallback?: string) {
+    super(status, code, message);
+  }
+}
+
+// Para respuestas ya parseadas (`json`) que traen `{ success: false, error: { code, message } }`.
+// Reemplaza `throw new Error(json.error?.message || fallback)`.
+export function apiErrorFromBody(body: unknown, status = 0, fallback?: string) {
+  const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+  return new ScreenApiError(status, error?.code || "UNKNOWN", error?.message || "", fallback);
 }
 
 // Para pantallas que usan fetch directo: convierte una respuesta fallida en ApiError.

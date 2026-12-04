@@ -7,6 +7,8 @@ import { useSite } from "@/app/components/layout/SiteShell";
 import { API_ROUTES } from "@/app/lib/endpoints";
 import FileDropzone from "@/app/components/ui/FileDropzone";
 import PropertyMap, { loadMaps, type GeocodedAddress } from "@/app/components/ui/PropertyMap";
+import { FormMessage } from "@/app/components/ambos/FormFeedback";
+import { apiErrorMessage, apiErrorFromBody } from "@/app/lib/apiErrors";
 
 // Fuera del componente: Date.now() es impuro y react-hooks/purity lo rechaza dentro.
 // Orden = sd.property.propTypes (single, multi 2-4, multi 5+, comercial, terreno).
@@ -21,6 +23,7 @@ export default function SubmitDealView() {
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
 
   const [stepError, setStepError] = useState("");
@@ -328,6 +331,7 @@ export default function SubmitDealView() {
 
   // Envío al Backend
   const handlePostDeal = async (isDraft = false) => {
+    setPostError(null);
     if (!formData.address.trim() || !formData.city.trim() || !formData.state.trim() || !formData.zip.trim()) {
       setStepError(sd.validation.propertyRequired);
       setStep(2);
@@ -376,20 +380,23 @@ export default function SubmitDealView() {
       const createRes = await apiFetch(API_ROUTES.borrowers.meLoanRequests, { method: "POST", body });
 
       const createJson = await createRes.json().catch(() => ({}));
-      if (!createRes.ok) throw new Error(`${createJson.message || createRes.status} ${JSON.stringify(createJson.error ?? createJson.details ?? createJson.errors ?? "")}`);
+      if (!createRes.ok) {
+        console.error("Crear loan request:", createRes.status, createJson);
+        throw apiErrorFromBody(createJson, createRes.status);
+      }
       const dealId = createJson.data?.id;
       if (dealId && !isDraft) {
         const pubRes = await apiFetch(API_ROUTES.borrowers.publishLoanRequest(dealId), { method: "POST" });
         if (!pubRes.ok) {
           const pubJson = await pubRes.json().catch(() => ({}));
-          throw new Error(pubJson.message || `${sd.review.publishError} (${pubRes.status})`);
+          throw apiErrorFromBody(pubJson, pubRes.status, sd.review.publishError);
         }
       }
 
       router.push("/borrowerDashboard");
     } catch (error) {
       console.error(error);
-      alert(`${sd.review.postError} ${error instanceof Error ? error.message : ""}`);
+      setPostError(`${sd.review.postError} ${apiErrorMessage(t.apiErrors, error)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -866,6 +873,7 @@ export default function SubmitDealView() {
                   </div>
                   <FileDropzone files={files} onChange={setFiles} isEs={lang === "es"} disabled={isSubmitting} />
                 </div>
+                {postError && <FormMessage type="error" className="mb-3">{postError}</FormMessage>}
                 <button 
                   onClick={() => handlePostDeal(false)}
                   disabled={isSubmitting}

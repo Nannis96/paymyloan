@@ -14,7 +14,9 @@ export type ValidationKey =
   | "code"
   | "number"
   | "positive"
+  | "nonNegative"
   | "range"
+  | "minDate"
   | "select";
 
 export type ValidationError = { key: ValidationKey; params?: Record<string, string | number> };
@@ -41,6 +43,9 @@ export const rules = {
   code: (v: string) => (blank(v) || /^\d{6}$/.test(v.trim()) || /^[A-Za-z0-9-]{8,}$/.test(v.trim()) ? null : err("code")),
   number: (v: string) => (blank(v) || Number.isFinite(Number(v)) ? null : err("number")),
   positive: (v: string) => (blank(v) || Number(v) > 0 ? null : err("positive")),
+  nonNegative: (v: string) => (blank(v) || Number(v) >= 0 ? null : err("nonNegative")),
+  // Fecha (YYYY-MM-DD) no anterior a `min`.
+  minDate: (min: string): Rule => (v) => (blank(v) || !min || v >= min ? null : err("minDate", { min })),
   range: (min: number, max: number): Rule => (v) =>
     blank(v) || (Number(v) >= min && Number(v) <= max) ? null : err("range", { min, max }),
 };
