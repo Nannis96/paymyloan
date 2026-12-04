@@ -62,6 +62,21 @@ export const borrower: typeof Es = {
       rateLender: "Rate Lender"
     },
     loading: "Loading dashboard...",
+    checklist: {
+      heroPrefix: "It's time to ",
+      heroAccent: "get fired.",
+      title: "To-do",
+      progress: "{done} of {total} done",
+      items: { deal: "Post your first deal", entity: "Add your entity", bank: "Link a bank account", credit: "Credit Score" },
+      comingSoon: "Coming soon",
+      statusDone: "Completed",
+      statusPending: "Pending",
+      contactsTitle: "Add title, insurance and bookkeeping contacts",
+      contactsHint: "Add them once. Use them on every deal.",
+      contacts: { title: "Title company", insurance: "Insurance agent", bookkeeper: "Bookkeeper" },
+      addContact: "Add contact",
+      mascotAlt: "Mascot"
+    },
     errorAuth: "Invalid or expired session.",
     errorFetch: "Error loading dashboard information",
     errorNetwork: "Unknown network error",

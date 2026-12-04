@@ -60,6 +60,21 @@ export const borrower = {
       rateLender: "Calificar Prestamista"
     },
     loading: "Cargando dashboard...",
+    checklist: {
+      heroPrefix: "Es hora de ",
+      heroAccent: "arrancar.",
+      title: "Por hacer",
+      progress: "{done} de {total} completados",
+      items: { deal: "Publica tu primer trato", entity: "Agrega tu entidad", bank: "Vincula tu banco", credit: "Puntaje de Crédito" },
+      comingSoon: "Próximamente",
+      statusDone: "Completado",
+      statusPending: "Pendiente",
+      contactsTitle: "Agrega contactos de título, seguro y contabilidad",
+      contactsHint: "Agrégalos una vez. Úsalos en cada trato.",
+      contacts: { title: "Compañía de títulos", insurance: "Agente de seguros", bookkeeper: "Contador" },
+      addContact: "Agregar",
+      mascotAlt: "Mascota"
+    },
     errorAuth: "Sesión no válida o no iniciada.",
     errorFetch: "Error al cargar la información del dashboard",
     errorNetwork: "Error de red desconocido",
