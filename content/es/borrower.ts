@@ -87,6 +87,14 @@ export const borrower = {
     paidOff: "Liquidado:"
   },
 
+  borrowerSidebar: {
+    tabLabel: "Abrir menú",
+    openAria: "Abrir el menú de navegación",
+    closeAria: "Cerrar el menú de navegación",
+    drawerTitle: "Menú",
+    navAria: "Navegación del panel"
+  },
+
   feeAgreement: {
     docType: "Acuerdo de Tarifas del Prestatario",
     title: "Acuerdo de Tarifas del Prestatario",

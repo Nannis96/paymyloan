@@ -89,6 +89,14 @@ export const borrower: typeof Es = {
     paidOff: "Paid off:"
   },
 
+  borrowerSidebar: {
+    tabLabel: "Open menu",
+    openAria: "Open the navigation menu",
+    closeAria: "Close the navigation menu",
+    drawerTitle: "Menu",
+    navAria: "Dashboard navigation"
+  },
+
   feeAgreement: {
     docType: "Borrower Fee Agreement",
     title: "Borrower Fee Agreement",
