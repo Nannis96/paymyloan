@@ -16,6 +16,8 @@ import {
   type FieldError,
   type RoleField,
 } from "@/app/lib/becomeRole";
+import { apiErrorMessage } from "@/app/lib/apiErrors";
+import { FieldError as FieldErrorText, FormMessage } from "@/app/components/ambos/FormFeedback";
 
 type Step = "form" | "needs2fa" | "submitting" | "success";
 
@@ -75,7 +77,8 @@ export default function AddRoleCard() {
       if (f.kind === "already") return finish();
       if (f.kind === "needs2fa") return setStep("needs2fa");
       if (f.kind === "einTaken") setFieldErrors({ ein: "einTaken" });
-      else setError(f.message || a.errors.generic);
+      // Nunca el texto crudo del back: codigo -> diccionario (t.apiErrors), con el generico de la tarjeta.
+      else setError(apiErrorMessage(t.apiErrors, err, { generic: a.errors.generic }));
       setStep("form");
     }
   };
@@ -104,9 +107,10 @@ export default function AddRoleCard() {
           placeholder={k === "ein" ? "12-3456789" : k === "state" ? "TX" : undefined}
           inputMode={k === "contactPhone" ? "numeric" : undefined}
           aria-invalid={!!fe}
-          className={`${input} ${fe ? "border-red-500" : "border-rule"} ${k === "state" ? "uppercase" : ""} ${k === "ein" || k === "contactPhone" ? "font-mono" : ""}`}
+          aria-describedby={fe ? `add-role-${k}-error` : undefined}
+          className={`${input} ${fe ? "border-crit" : "border-rule"} ${k === "state" ? "uppercase" : ""} ${k === "ein" || k === "contactPhone" ? "font-mono" : ""}`}
         />
-        {fe && <span className="mt-1 block text-xs text-red-500">{a.errors[fe]}</span>}
+        <FieldErrorText id={`add-role-${k}-error`} message={fe ? a.errors[fe] : null} />
       </div>
     );
   };
@@ -178,7 +182,7 @@ export default function AddRoleCard() {
                 className="flex flex-col gap-3"
               >
                 <p className="mb-2 text-[13px] text-ink-3">{copy.modalDesc}</p>
-                {error && <div className="rounded-lg bg-crit-soft p-3 text-[13px] font-medium text-crit">{error}</div>}
+                <FormMessage type="error">{error}</FormMessage>
                 {fields.includes("companyName") && field("companyName")}
                 {fields.includes("ein") && (
                   <div className="grid grid-cols-2 gap-3">
